@@ -1,0 +1,48 @@
+# TODO - 3.6 Marketplace Features SRS
+
+- [x] Read and align with core requirement documents:
+  - [x] 02_PRODUCT_REQUIREMENTS/3.1 Product Vision.md
+  - [x] 02_PRODUCT_REQUIREMENTS/3.2 User Roles.md
+  - [x] 02_PRODUCT_REQUIREMENTS/3.3 User Stories.md
+  - [x] 02_PRODUCT_REQUIREMENTS/3.5 Non Functional Requirements.md
+- [x] Draft production-grade SRS content for 02_PRODUCT_REQUIREMENTS/3.6 Marketplace Features.md
+- [x] Include all required marketplace features with full feature blocks:
+  - [x] Homepage
+  - [x] Categories
+  - [x] Featured Collections
+  - [x] Trending
+  - [x] Artist Pages
+  - [x] Product Pages
+  - [x] Wishlist
+  - [x] Reviews
+  - [x] Recommendations
+  - [x] Collections
+  - [x] Commission Requests
+  - [x] Follow Artist
+  - [x] Recently Viewed
+  - [x] Related Products
+  - [x] Product Sharing
+  - [x] Reporting
+- [x] Ensure every feature includes:
+  - [x] Purpose
+  - [x] Workflow
+  - [x] Business Rules
+  - [x] Validation
+  - [x] Permissions
+  - [x] Edge Cases
+  - [x] Acceptance Criteria
+- [x] Add full document-level sections:
+  - [x] Overview
+  - [x] Goals
+  - [x] Business Value
+  - [x] User Value
+  - [x] Scope
+  - [x] Functional Details
+  - [x] UX Considerations
+  - [x] Technical Notes
+  - [x] Edge Cases
+  - [x] Acceptance Criteria
+  - [x] Future Improvements
+  - [x] Dependencies
+  - [x] Risks
+  - [x] Open Questions
