@@ -4,7 +4,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { Prisma, type AuthSession, type AuthRefreshToken, type Capability } from '../generated/prisma/client.js';
 import { ApiProblem } from '../http/api-error.js';
 import { Credentials, fixedEqual, hashPassword, opaqueId, tokenHash, verifyPassword } from './credentials.js';
-import { EMAIL_REUSE_HOLD_MS, REFRESH_IDLE_MS, REGISTER_REPLAY_MS, SESSION_MS } from './policy.js';
+import { EMAIL_REUSE_HOLD_MS, REFRESH_IDLE_MS, REGISTER_REPLAY_MS, SESSION_MS, type RateOperation } from './policy.js';
 import { IdentityRateLimiter } from './rate-limiter.js';
 
 interface RequestIdentity {
@@ -287,8 +287,8 @@ export class AuthService {
     });
   }
 
-  async principal(accessToken: string, ip: string): Promise<Principal> {
-    await this.limiter.limit('profile', { ip });
+  async principal(accessToken: string, ip: string, operation: RateOperation = 'profile'): Promise<Principal> {
+    await this.limiter.limit(operation, { ip });
     const claims = await this.credentials.accessClaims(accessToken);
     if (!claims) throw new UnauthorizedException();
     const now = new Date();
@@ -302,7 +302,7 @@ export class AuthService {
     });
     if (!session) throw new UnauthorizedException();
     const { user } = session;
-    await this.limiter.limit('profile', { account: user.email, device: session.deviceId });
+    await this.limiter.limit(operation, { account: user.email, device: session.deviceId });
     return {
       profile: {
         id: user.publicId, displayName: user.displayName, bio: user.bio, avatarMediaId: null,

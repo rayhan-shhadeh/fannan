@@ -10,10 +10,10 @@ import { CredentialTransport } from './transport.js';
 @Module({
   controllers: [AuthController, UsersController],
   providers: [AuthService, Credentials, CredentialTransport, IdentityRateLimiter, IdentityAccessGuard],
-  exports: [IdentityAccessGuard, IdentityRateLimiter],
+  exports: [AuthService, IdentityAccessGuard, IdentityRateLimiter],
 })
 export class IdentityModule {
   static register(config: IdentityConfig): DynamicModule {
-    return { module: IdentityModule, providers: [{ provide: IDENTITY_CONFIG, useValue: config }] };
+    return { module: IdentityModule, global: true, providers: [{ provide: IDENTITY_CONFIG, useValue: config }] };
   }
 }

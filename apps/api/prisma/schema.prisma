@@ -48,6 +48,12 @@ model User {
   permissions     UserPermission[]
   sessions        AuthSession[]
   auditEvents     AuthAuditEvent[]
+  artistProfile   ArtistProfile?
+  artistEvidence  ArtistEvidence[]
+  artistDecisions ArtistReviewDecision[]
+  artistReads     ArtistReviewRead[]
+  artistCommands  ArtistCommandReplay[]
+  artworkReviews  ArtworkModeration[]
 
   @@index([email, deletedAt])
   @@map("users")
@@ -130,4 +136,363 @@ model AuthAuditEvent {
 
   @@index([userId, createdAt])
   @@map("auth_audit_events")
+}
+
+enum ArtistVerification {
+  not_applied
+  pending
+  approved
+  rejected
+  suspended
+}
+
+enum ArtistApplicationStatus {
+  pending
+  information_required
+  approved
+  rejected
+}
+
+enum ArtistReviewAction {
+  approve
+  reject
+  request_information
+}
+
+enum ArtistEvidenceStatus {
+  awaiting_upload
+  verifying
+  ready
+  rejected
+}
+
+model ArtistProfile {
+  id                 String             @id @default(uuid()) @db.Uuid
+  publicId           String             @unique @map("public_id") @db.VarChar(26)
+  userId             String             @unique @map("user_id") @db.Uuid
+  user               User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  displayName        String             @map("display_name") @db.VarChar(255)
+  slug               String             @unique @db.VarChar(64)
+  publicBio          String?            @map("public_bio") @db.Text
+  location           String?            @db.VarChar(255)
+  links              String[]           @default([])
+  verificationStatus ArtistVerification @default(not_applied) @map("verification_status")
+  verifiedAt         DateTime?          @map("verified_at") @db.Timestamptz(3)
+  publishedAt        DateTime?          @map("published_at") @db.Timestamptz(3)
+  version            Int                @default(1)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  applications       ArtistApplication[]
+  artworks           Artwork[]
+
+  @@map("artist_profiles")
+}
+
+model ArtistApplication {
+  id              String                  @id @default(uuid()) @db.Uuid
+  publicId        String                  @unique @map("public_id") @db.VarChar(26)
+  artistProfileId String                  @map("artist_profile_id") @db.Uuid
+  artistProfile   ArtistProfile           @relation(fields: [artistProfileId], references: [id], onDelete: Restrict)
+  status          ArtistApplicationStatus @default(pending)
+  version         Int                     @default(1)
+  submittedAt     DateTime                @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  closedAt        DateTime?               @map("closed_at") @db.Timestamptz(3)
+  revisions       ArtistApplicationRevision[]
+  decisions       ArtistReviewDecision[]
+
+  @@index([artistProfileId, submittedAt, publicId])
+  @@index([status, submittedAt, publicId])
+  @@map("artist_applications")
+}
+
+model ArtistApplicationRevision {
+  id            String                     @id @default(uuid()) @db.Uuid
+  applicationId String                     @map("application_id") @db.Uuid
+  application   ArtistApplication          @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  number        Int
+  displayName   String                     @map("display_name") @db.VarChar(255)
+  statement     String                     @db.Text
+  submittedAt   DateTime                   @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  evidence      ArtistRevisionEvidence[]
+  decisions     ArtistReviewDecision[]
+  reviewReads   ArtistReviewRead[]
+
+  @@unique([applicationId, number])
+  @@map("artist_application_revisions")
+}
+
+model ArtistEvidence {
+  id           String                  @id @default(uuid()) @db.Uuid
+  publicId     String                  @unique @map("public_id") @db.VarChar(26)
+  ownerId      String                  @map("owner_id") @db.Uuid
+  owner        User                    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  purpose      PrivateImagePurpose     @default(application)
+  mimeType     String                  @map("mime_type") @db.VarChar(16)
+  sizeBytes    Int                     @map("size_bytes")
+  sourceSha256 String?                 @map("source_sha256") @db.Char(64)
+  status       ArtistEvidenceStatus    @default(awaiting_upload)
+  claimId      String?                 @map("claim_id") @db.Uuid
+  claimUntil   DateTime?               @map("claim_until") @db.Timestamptz(3)
+  readyKey     String?                 @unique @map("ready_key")
+  readyAt      DateTime?               @map("ready_at") @db.Timestamptz(3)
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  revisions    ArtistRevisionEvidence[]
+  artworks     ArtworkMedia[]
+
+  @@index([ownerId, createdAt])
+  @@map("artist_evidence")
+}
+
+model ArtistRevisionEvidence {
+  revisionId String                    @map("revision_id") @db.Uuid
+  evidenceId String                    @map("evidence_id") @db.Uuid
+  revision   ArtistApplicationRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+  evidence   ArtistEvidence            @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  position   Int
+
+  @@id([revisionId, evidenceId])
+  @@unique([revisionId, position])
+  @@index([evidenceId])
+  @@map("artist_revision_evidence")
+}
+
+model ArtistReviewDecision {
+  id               String                    @id @default(uuid()) @db.Uuid
+  publicId         String                    @unique @map("public_id") @db.VarChar(26)
+  applicationId    String                    @map("application_id") @db.Uuid
+  application      ArtistApplication         @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  revisionId       String                    @map("revision_id") @db.Uuid
+  revision         ArtistApplicationRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+  reviewerId       String                    @map("reviewer_id") @db.Uuid
+  reviewer         User                      @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  action           ArtistReviewAction
+  reason           String                    @db.Text
+  applicantMessage String?                   @map("applicant_message") @db.Text
+  requestId        String                    @map("request_id") @db.VarChar(64)
+  decidedAt        DateTime                  @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  @@unique([applicationId, revisionId])
+  @@index([reviewerId, decidedAt])
+  @@map("artist_review_decisions")
+}
+
+model ArtistReviewRead {
+  id         String                    @id @default(uuid()) @db.Uuid
+  reviewerId String                    @map("reviewer_id") @db.Uuid
+  reviewer   User                      @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  revisionId String                    @map("revision_id") @db.Uuid
+  revision   ArtistApplicationRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+  requestId  String                    @map("request_id") @db.VarChar(64)
+  viewedAt   DateTime                  @default(now()) @map("viewed_at") @db.Timestamptz(3)
+
+  @@index([revisionId, viewedAt])
+  @@map("artist_review_reads")
+}
+
+model ArtistCommandReplay {
+  actorId     String   @map("actor_id") @db.Uuid
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  operation   String   @db.VarChar(100)
+  keyDigest   String   @map("key_digest") @db.Char(64)
+  fingerprint String   @db.Char(64)
+  response    Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([actorId, operation, keyDigest])
+  @@index([createdAt])
+  @@map("artist_command_replays")
+}
+
+enum PrivateImagePurpose {
+  application
+  artwork
+}
+
+enum ArtworkType {
+  physical
+  digital
+}
+
+enum ArtworkSupply {
+  unique
+  quantity
+}
+
+enum ArtworkStatus {
+  draft
+  pending_review
+  published
+  hidden
+  suspended
+  archived
+}
+
+enum CatalogLocale {
+  ar
+  en
+}
+
+enum ArtworkReviewAction {
+  approve
+  reject
+  request_revision
+}
+
+model Artwork {
+  id              String             @id @default(uuid()) @db.Uuid
+  publicId        String             @unique @map("public_id") @db.VarChar(26)
+  artistProfileId String             @map("artist_profile_id") @db.Uuid
+  artistProfile   ArtistProfile      @relation(fields: [artistProfileId], references: [id], onDelete: Restrict)
+  title           String             @db.VarChar(255)
+  description     String?            @db.Text
+  medium          String?            @db.VarChar(120)
+  materials       String[]           @default([])
+  year            Int?
+  edition         String?            @db.VarChar(120)
+  sourceLocale    CatalogLocale      @map("source_locale")
+  type            ArtworkType
+  supplyType      ArtworkSupply      @map("supply_type")
+  basePrice       Decimal?           @map("base_price") @db.Decimal(15, 2)
+  currency        String             @default("USD") @db.Char(3)
+  widthMm         Int?               @map("width_mm")
+  heightMm        Int?               @map("height_mm")
+  depthMm         Int?               @map("depth_mm")
+  status          ArtworkStatus      @default(draft)
+  version         Int                @default(1)
+  publishedAt     DateTime?          @map("published_at") @db.Timestamptz(3)
+  submittedAt     DateTime?          @map("submitted_at") @db.Timestamptz(3)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inventory       Inventory?
+  categories      ArtworkCategory[]
+  tags            ArtworkTag[]
+  media           ArtworkMedia[]
+  translations    ArtworkTranslation[]
+  reviews         ArtworkModeration[]
+  documents       ArtworkSearchDocument[]
+
+  @@index([artistProfileId, createdAt, publicId])
+  @@index([status, publishedAt, publicId])
+  @@index([status, basePrice, publicId])
+  @@map("artworks")
+}
+
+model Inventory {
+  artworkId         String  @id @map("artwork_id") @db.Uuid
+  artwork           Artwork @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  quantityTotal     Int     @map("quantity_total")
+  quantityAvailable Int     @map("quantity_available")
+
+  @@map("inventory")
+}
+
+model ArtworkTranslation {
+  artworkId   String        @map("artwork_id") @db.Uuid
+  artwork     Artwork       @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  locale      CatalogLocale
+  title       String        @db.VarChar(255)
+  description String        @db.Text
+
+  @@id([artworkId, locale])
+  @@map("artwork_translations")
+}
+
+model Category {
+  id           String                @id @default(uuid()) @db.Uuid
+  publicId     String                @unique @map("public_id") @db.VarChar(64)
+  name         String                @db.VarChar(150)
+  slug         String                @unique @db.VarChar(80)
+  parentId     String?               @map("parent_id") @db.Uuid
+  parent       Category?             @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[]            @relation("CategoryHierarchy")
+  active       Boolean               @default(true)
+  displayOrder Int                   @map("display_order")
+  translations CategoryTranslation[]
+  artworks     ArtworkCategory[]
+
+  @@index([parentId, active, displayOrder, publicId])
+  @@map("categories")
+}
+
+model CategoryTranslation {
+  categoryId String        @map("category_id") @db.Uuid
+  category   Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  locale     CatalogLocale
+  name       String        @db.VarChar(150)
+
+  @@id([categoryId, locale])
+  @@map("category_translations")
+}
+
+model Tag {
+  id       String       @id @default(uuid()) @db.Uuid
+  slug     String       @unique @db.VarChar(80)
+  label    String       @db.VarChar(100)
+  artworks ArtworkTag[]
+
+  @@map("tags")
+}
+
+model ArtworkCategory {
+  artworkId  String   @map("artwork_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  artwork    Artwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([artworkId, categoryId])
+  @@index([categoryId, artworkId])
+  @@map("artwork_categories")
+}
+
+model ArtworkTag {
+  artworkId String  @map("artwork_id") @db.Uuid
+  tagId     String  @map("tag_id") @db.Uuid
+  artwork   Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([artworkId, tagId])
+  @@index([tagId, artworkId])
+  @@map("artwork_tags")
+}
+
+model ArtworkMedia {
+  artworkId String         @map("artwork_id") @db.Uuid
+  imageId   String         @map("image_id") @db.Uuid
+  artwork   Artwork        @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  image     ArtistEvidence @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  position  Int
+  alt       String         @db.VarChar(255)
+
+  @@id([artworkId, imageId])
+  @@unique([artworkId, position])
+  @@index([imageId])
+  @@map("artwork_media")
+}
+
+model ArtworkModeration {
+  id              String              @id @default(uuid()) @db.Uuid
+  publicId        String              @unique @map("public_id") @db.VarChar(26)
+  artworkId       String              @map("artwork_id") @db.Uuid
+  artwork         Artwork             @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  reviewedVersion Int                 @map("reviewed_version")
+  reviewerId      String              @map("reviewer_id") @db.Uuid
+  reviewer        User                @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  action          ArtworkReviewAction
+  reason          String              @db.Text
+  requestId       String              @map("request_id") @db.VarChar(64)
+  decidedAt       DateTime            @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  @@unique([artworkId, reviewedVersion])
+  @@map("artwork_moderation")
+}
+
+model ArtworkSearchDocument {
+  artworkId String        @map("artwork_id") @db.Uuid
+  artwork   Artwork       @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  locale    CatalogLocale
+  title     String        @db.Text
+  text      String        @db.Text
+
+  @@id([artworkId, locale])
+  @@map("artwork_search_documents")
 }

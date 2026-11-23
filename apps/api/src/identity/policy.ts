@@ -20,6 +20,14 @@ export const defaultRatePolicy = {
   refresh: { ip: 120, account: 30, device: 30 },
   logout: { ip: 120, account: 30, device: 30 },
   profile: { ip: 300, account: 120, device: 120 },
+  artist_read: { ip: 120, account: 60, device: 60 },
+  artist_write: { ip: 60, account: 15, device: 15 },
+  artist_staff: { ip: 60, account: 30, device: 30 },
+  artist_media: { ip: 60, account: 30, device: 30 },
+  artist_public: { ip: 120, account: 60, device: 60 },
+  catalog_read: { ip: 120, account: 60, device: 60 },
+  catalog_write: { ip: 60, account: 30, device: 30 },
+  catalog_staff: { ip: 60, account: 30, device: 30 },
 };
 
 export type RateOperation = keyof typeof defaultRatePolicy;

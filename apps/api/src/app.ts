@@ -9,6 +9,9 @@ import { ApiErrorFilter, invalidRequest } from './http/api-error.js';
 import { requestContext } from './http/request-context.js';
 import { IdentityModule } from './identity/identity.module.js';
 import type { IdentityConfig } from './identity/policy.js';
+import { ArtistModule } from './artist/artist.module.js';
+import type { EvidenceSettings } from './artist/evidence-infrastructure.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 
 @Module({})
 class DatabaseModule {
@@ -24,10 +27,11 @@ class DatabaseModule {
 
 @Module({ controllers: [HealthController] })
 export class AppModule {
-  static register(config: ApiConfig, identity?: IdentityConfig): DynamicModule {
+  static register(config: ApiConfig, identity?: IdentityConfig, evidence: EvidenceSettings | null = null): DynamicModule {
     const imports = [DatabaseModule.register(config)];
-    if (identity) imports.push(IdentityModule.register(identity));
-    return { module: AppModule, imports };
+    if (identity) imports.push(IdentityModule.register(identity), ArtistModule.register(evidence));
+    const modules = [...imports, ...(identity ? [CatalogModule] : [])];
+    return { module: AppModule, imports: modules };
   }
 }
 
@@ -51,7 +55,7 @@ export function configureHttp(
   if (config.corsOrigins.length > 0) {
     app.enableCors({
       origin: config.corsOrigins,
-      exposedHeaders: ['X-Request-Id', 'Retry-After'],
+      exposedHeaders: ['X-Request-Id', 'Retry-After', 'ETag', 'Location'],
     });
   }
 
