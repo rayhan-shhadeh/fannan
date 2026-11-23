@@ -7,19 +7,35 @@ import { PrismaService } from './database/prisma.service.js';
 import { HealthController } from './health/health.controller.js';
 import { ApiErrorFilter, invalidRequest } from './http/api-error.js';
 import { requestContext } from './http/request-context.js';
+import { IdentityModule } from './identity/identity.module.js';
+import type { IdentityConfig } from './identity/policy.js';
 
-@Module({ controllers: [HealthController], providers: [PrismaService] })
-export class AppModule {
+@Module({})
+class DatabaseModule {
   static register(config: ApiConfig): DynamicModule {
     return {
-      module: AppModule,
-      providers: [{ provide: API_CONFIG, useValue: config }],
+      module: DatabaseModule,
+      global: true,
+      providers: [{ provide: API_CONFIG, useValue: config }, PrismaService],
+      exports: [PrismaService],
     };
   }
 }
 
-export function configureHttp(app: NestExpressApplication, config: ApiConfig, logger: LoggerService): void {
+@Module({ controllers: [HealthController] })
+export class AppModule {
+  static register(config: ApiConfig, identity?: IdentityConfig): DynamicModule {
+    const imports = [DatabaseModule.register(config)];
+    if (identity) imports.push(IdentityModule.register(identity));
+    return { module: AppModule, imports };
+  }
+}
+
+export function configureHttp(
+  app: NestExpressApplication, config: ApiConfig, logger: LoggerService, identity?: IdentityConfig,
+): void {
   app.disable('x-powered-by');
+  if (identity?.trustedProxies.length) app.set('trust proxy', identity.trustedProxies);
   app.use(requestContext(logger));
   app.setGlobalPrefix('api/v1');
   app.useGlobalFilters(new ApiErrorFilter());
@@ -40,7 +56,9 @@ export function configureHttp(app: NestExpressApplication, config: ApiConfig, lo
   }
 
   if (config.swaggerEnabled) {
-    const openApi = new DocumentBuilder().setTitle('FANNAN API').setVersion('1').build();
+    const builder = new DocumentBuilder().setTitle('FANNAN API').setVersion('1');
+    if (identity) builder.addBearerAuth();
+    const openApi = builder.build();
     SwaggerModule.setup('api/v1/docs', app, () => SwaggerModule.createDocument(app, openApi), {
       jsonDocumentUrl: 'api/v1/docs-json',
       raw: ['json'],

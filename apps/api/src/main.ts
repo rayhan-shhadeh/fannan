@@ -4,17 +4,19 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule, configureHttp } from './app.js';
 import { ConfigError, readConfig } from './config.js';
+import { readIdentityConfig } from './identity/policy.js';
 
 async function main(): Promise<void> {
   const config = readConfig(process.env);
+  const identity = readIdentityConfig(process.env, config.corsOrigins);
   const logger = new ConsoleLogger({ json: true, logLevels: config.logLevels });
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.register(config), {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.register(config, identity), {
     logger,
     abortOnError: false,
   });
 
   try {
-    configureHttp(app, config, logger);
+    configureHttp(app, config, logger, identity);
     app.enableShutdownHooks();
     await app.listen(config.port, '0.0.0.0');
   } catch (error) {

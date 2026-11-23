@@ -1,7 +1,8 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../database/prisma.service.js';
 import { ApiErrorEnvelope } from '../http/api-error.js';
+import { IdentityRateLimiter } from '../identity/rate-limiter.js';
 
 class HealthResponse {
   @ApiProperty({ type: String, enum: ['ok'] }) status!: 'ok';
@@ -10,7 +11,10 @@ class HealthResponse {
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly limiter?: IdentityRateLimiter,
+  ) {}
 
   @Get('live')
   @ApiOkResponse({ type: HealthResponse, description: 'API process is running.' })
@@ -19,10 +23,11 @@ export class HealthController {
   }
 
   @Get('ready')
-  @ApiOkResponse({ type: HealthResponse, description: 'API can connect to PostgreSQL.' })
-  @ApiServiceUnavailableResponse({ type: ApiErrorEnvelope, description: 'PostgreSQL is unavailable.' })
+  @ApiOkResponse({ type: HealthResponse, description: 'Required dependencies are available.' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorEnvelope, description: 'A required dependency is unavailable.' })
   async ready(): Promise<HealthResponse> {
-    if (!(await this.prisma.isReady())) throw new ServiceUnavailableException();
+    const [database, rateLimiter] = await Promise.all([this.prisma.isReady(), this.limiter?.isReady() ?? true]);
+    if (!database || !rateLimiter) throw new ServiceUnavailableException();
     return { status: 'ok' };
   }
 }

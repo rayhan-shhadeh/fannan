@@ -45,6 +45,12 @@ class RequestValidationException extends UnprocessableEntityException {
   }
 }
 
+export class ApiProblem extends HttpException {
+  constructor(status: number, readonly code: string, readonly safeMessage: string, readonly retryAfter?: number) {
+    super(safeMessage, status);
+  }
+}
+
 const validationReasons: Record<string, string> = {
   isEmail: 'invalid_format',
   whitelistValidation: 'unknown_field',
@@ -77,11 +83,13 @@ export class ApiErrorFilter implements ExceptionFilter {
     const status = exception instanceof HttpException
       ? exception.getStatus()
       : HttpStatus.INTERNAL_SERVER_ERROR;
-    const [code, message] = errors[status] ?? ['HTTP_ERROR', 'Request failed'];
+    const [code, message] = exception instanceof ApiProblem
+      ? [exception.code, exception.safeMessage]
+      : (errors[status] ?? ['HTTP_ERROR', 'Request failed']);
     const requestId = response.getHeader('X-Request-Id');
 
     if ((status === 429 || status === 503) && !response.hasHeader('Retry-After')) {
-      response.setHeader('Retry-After', '1');
+      response.setHeader('Retry-After', String(exception instanceof ApiProblem ? exception.retryAfter ?? 1 : 1));
     }
 
     const body: ApiErrorEnvelope = {
