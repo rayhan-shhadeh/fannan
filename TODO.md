@@ -1,48 +1,15 @@
-# TODO - 3.6 Marketplace Features SRS
+# TODO — 3.9 Admin Features SRS
 
-- [x] Read and align with core requirement documents:
-  - [x] 02_PRODUCT_REQUIREMENTS/3.1 Product Vision.md
-  - [x] 02_PRODUCT_REQUIREMENTS/3.2 User Roles.md
-  - [x] 02_PRODUCT_REQUIREMENTS/3.3 User Stories.md
-  - [x] 02_PRODUCT_REQUIREMENTS/3.5 Non Functional Requirements.md
-- [x] Draft production-grade SRS content for 02_PRODUCT_REQUIREMENTS/3.6 Marketplace Features.md
-- [x] Include all required marketplace features with full feature blocks:
-  - [x] Homepage
-  - [x] Categories
-  - [x] Featured Collections
-  - [x] Trending
-  - [x] Artist Pages
-  - [x] Product Pages
-  - [x] Wishlist
-  - [x] Reviews
-  - [x] Recommendations
-  - [x] Collections
-  - [x] Commission Requests
-  - [x] Follow Artist
-  - [x] Recently Viewed
-  - [x] Related Products
-  - [x] Product Sharing
-  - [x] Reporting
-- [x] Ensure every feature includes:
-  - [x] Purpose
-  - [x] Workflow
-  - [x] Business Rules
-  - [x] Validation
-  - [x] Permissions
-  - [x] Edge Cases
-  - [x] Acceptance Criteria
-- [x] Add full document-level sections:
-  - [x] Overview
-  - [x] Goals
-  - [x] Business Value
-  - [x] User Value
-  - [x] Scope
-  - [x] Functional Details
-  - [x] UX Considerations
-  - [x] Technical Notes
-  - [x] Edge Cases
-  - [x] Acceptance Criteria
-  - [x] Future Improvements
-  - [x] Dependencies
-  - [x] Risks
-  - [x] Open Questions
+- [x] Review existing related requirement files for consistency baseline:
+  - [x] 3.7 Artist Features.md (structure/pattern reviewed)
+  - [x] 3.8 Customer Features.md (detailed style and requirement format reviewed)
+- [ ] Review admin-adjacent requirement files for cross-document consistency:
+  - [ ] 3.4 Functional Requirements.md
+  - [ ] 3.6 Marketplace Features.md
+  - [ ] 3.10 Notifications.md
+  - [ ] 3.13 Payments.md
+  - [ ] 3.15 Analytics.md
+- [ ] Draft Admin Features SRS plan (scope, requirement IDs, governance boundaries).
+- [ ] Get user approval on plan before editing 3.9 file.
+- [ ] Author full 3.9 Admin Features.md with IEEE-style feature specs.
+- [ ] Final consistency pass (terminology, dependencies, acceptance criteria, risks, open questions).
