@@ -28,6 +28,8 @@ export const defaultRatePolicy = {
   catalog_read: { ip: 120, account: 60, device: 60 },
   catalog_write: { ip: 60, account: 30, device: 30 },
   catalog_staff: { ip: 60, account: 30, device: 30 },
+  cart_read: { ip: 120, account: 60, device: 60 },
+  cart_write: { ip: 60, account: 30, device: 30 },
 };
 
 export type RateOperation = keyof typeof defaultRatePolicy;

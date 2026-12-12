@@ -12,6 +12,7 @@ import type { IdentityConfig } from './identity/policy.js';
 import { ArtistModule } from './artist/artist.module.js';
 import type { EvidenceSettings } from './artist/evidence-infrastructure.js';
 import { CatalogModule } from './catalog/catalog.module.js';
+import { CartModule } from './cart/cart.module.js';
 
 @Module({})
 class DatabaseModule {
@@ -30,7 +31,7 @@ export class AppModule {
   static register(config: ApiConfig, identity?: IdentityConfig, evidence: EvidenceSettings | null = null): DynamicModule {
     const imports = [DatabaseModule.register(config)];
     if (identity) imports.push(IdentityModule.register(identity), ArtistModule.register(evidence));
-    const modules = [...imports, ...(identity ? [CatalogModule] : [])];
+    const modules = [...imports, ...(identity ? [CatalogModule, CartModule] : [])];
     return { module: AppModule, imports: modules };
   }
 }

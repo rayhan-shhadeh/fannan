@@ -379,3 +379,97 @@ test('catalog inventory updates enforce ownership, supply, stock bounds and opti
   assert.equal(archived.status, 'archived');
   assert.equal((await post('/products/' + draft.id + '/publish', artist, {}, archived.version)).status, 409);
 });
+
+type CartView = {
+  id: string;
+  version: number;
+  items: { itemId: string; productId: string; quantity: number; unitPrice: { amount: number; currency: string } }[];
+  total: { amount: number; currency: string };
+};
+
+test('cart uses current catalog price, rejects ineligible listings, and never reserves inventory', async () => {
+  const staff = await account([STAFF_DECIDE, catalogModerate]);
+  const artist = await approvedSeller(staff);
+  const buyer = await account();
+  const other = await account();
+  const artworkImage = await upload(artist, image, true, 'artwork');
+  const draftInput = catalogDraft(artworkImage);
+  async function approved(input: typeof draftInput) {
+    const draft = await payload<Submission>(await post(products, artist, input), 201);
+    const pending = await payload<Submission>(await post('/products/' + draft.id + '/publish', artist, {}, draft.version), 202);
+    return payload<Submission>(await post('/admin/products/' + draft.id + '/moderate', staff,
+      { action: 'approve', reason: 'Eligible' }, pending.version), 200);
+  }
+  const unique = await approved(draftInput);
+  const digital = await approved({ ...draftInput, type: 'digital' });
+  const edition = await approved({ ...draftInput, supplyType: 'quantity',
+    stock: { quantityTotal: 4, quantityAvailable: 4 } });
+  const unavailable = await approved({ ...draftInput, stock: { quantityTotal: 1, quantityAvailable: 0 } });
+  const cartPath = '/cart';
+  const add = (productId: string, quantity: number, version: number, key = randomUUID()) =>
+    post('/cart/items', buyer, { productId, quantity }, version, key);
+
+  assert.equal((await request(cartPath)).status, 401);
+  const ownCart = await request(cartPath, buyer);
+  assert.equal(ownCart.headers.get('etag'), '"1"');
+  const empty = await payload<CartView>(ownCart, 200);
+  assert.deepEqual(empty.items, []);
+  assert.deepEqual((await payload<{ warnings: unknown[] }>(await post('/cart/validate', buyer, {}), 200)).warnings, []);
+  assert.equal((await add(digital.id, 1, 1)).status, 404);
+  assert.equal((await add(unavailable.id, 1, 1)).status, 409);
+  assert.equal((await add(unique.id, 2, 1)).status, 422);
+  assert.equal((await post('/cart/items', buyer, { productId: unique.id, quantity: 1, unitPrice: 1 }, 1)).status, 422);
+  assert.equal((await post('/cart/items', buyer, { productId: unique.id, quantity: 1, buyerId: other.user.id }, 1)).status, 422);
+
+  const key = randomUUID();
+  const [first, retry] = await Promise.all([add(unique.id, 1, 1, key), add(unique.id, 1, 1, key)]);
+  const cart = await payload<CartView>(first, 201);
+  const item = cart.items[0];
+  assert.ok(item);
+  assert.deepEqual(await payload<CartView>(retry, 201), cart);
+  assert.equal(cart.id, empty.id);
+  assert.deepEqual(cart.total, { amount: 12345, currency: 'USD' });
+  assert.equal(cart.version, 2);
+  assert.equal((await payload<{ error: { code: string } }>(await add(edition.id, 1, 1, key), 409)).error.code,
+    'IDEMPOTENCY_KEY_REUSED');
+  assert.equal((await payload<{ error: { code: string } }>(await add(edition.id, 1, 1), 409)).error.code, 'VERSION_CONFLICT');
+  assert.equal((await add(unique.id, 1, 2)).status, 422);
+  const secondBuyer = await payload<CartView>(await post('/cart/items', other, { productId: unique.id, quantity: 1 }, 1), 201);
+  assert.notEqual(secondBuyer.id, cart.id);
+  assert.notEqual(secondBuyer.items[0]?.itemId, item.itemId);
+
+  function change(method: string, path: string, who: Account, version: number, body?: object) {
+    return request(path, who, { method, headers: {
+      'If-Match': '"' + version + '"', 'Idempotency-Key': randomUUID(), ...(body && { 'Content-Type': 'application/json' }),
+    }, ...(body && { body: JSON.stringify(body) }) });
+  }
+  assert.equal((await change('DELETE', '/cart/items/' + item.itemId, other, secondBuyer.version)).status, 404);
+  assert.equal((await change('PATCH', '/cart/items/' + item.itemId, other, secondBuyer.version, { quantity: 1 })).status, 404);
+  const results = await Promise.all([add(edition.id, 1, 2), add(edition.id, 1, 2)]);
+  assert.deepEqual(results.map(({ status }) => status).sort(), [201, 409]);
+  const merged = await payload<CartView>(await add(edition.id, 1, 3), 201);
+  const editionItem = merged.items.find(({ productId }) => productId === edition.id);
+  assert.equal(editionItem?.quantity, 2);
+  assert.ok(editionItem);
+  const updated = await payload<CartView>(
+    await change('PATCH', '/cart/items/' + editionItem.itemId, buyer, 4, { quantity: 3 }), 200);
+  assert.deepEqual(updated.total, { amount: 49380, currency: 'USD' });
+
+  const product = await db.artwork.findUniqueOrThrow({ where: { publicId: unique.id }, include: { inventory: true } });
+  assert.equal(product.inventory?.quantityAvailable, 1);
+  await db.artwork.update({ where: { id: product.id }, data: { basePrice: '99.99' } });
+  const refreshed = await payload<{ cart: CartView; warnings: { itemId: string; code: string }[] }>(
+    await post('/cart/validate', buyer, {}), 200);
+  assert.equal(refreshed.cart.version, 5);
+  assert.deepEqual(refreshed.cart.total, { amount: 47034, currency: 'USD' });
+  assert.deepEqual(refreshed.warnings, [{ itemId: item.itemId, code: 'PRICE_CHANGED' }]);
+  await payload(await post('/products/' + unique.id + '/hide', artist, {}, unique.version), 200);
+  const stale = await payload<typeof refreshed>(await post('/cart/validate', buyer, {}), 200);
+  assert.deepEqual(stale.cart.total, { amount: 37035, currency: 'USD' });
+  assert.deepEqual(stale.warnings, [{ itemId: item.itemId, code: 'PRODUCT_UNAVAILABLE' }]);
+  const removed = await payload<CartView>(await change('DELETE', '/cart/items/' + item.itemId, buyer, 5), 200);
+  assert.deepEqual(removed.items.map(({ productId }) => productId), [edition.id]);
+  const cleared = await payload<CartView>(await change('DELETE', '/cart', buyer, removed.version), 200);
+  assert.deepEqual(cleared.items, []);
+  assert.equal((await payload<CartView>(await request(cartPath, other), 200)).items.length, 1);
+});

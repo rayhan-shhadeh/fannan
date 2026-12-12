@@ -54,6 +54,7 @@ model User {
   artistReads     ArtistReviewRead[]
   artistCommands  ArtistCommandReplay[]
   artworkReviews  ArtworkModeration[]
+  cart            Cart?
 
   @@index([email, deletedAt])
   @@map("users")
@@ -370,6 +371,7 @@ model Artwork {
   translations    ArtworkTranslation[]
   reviews         ArtworkModeration[]
   documents       ArtworkSearchDocument[]
+  cartItems       CartItem[]
 
   @@index([artistProfileId, createdAt, publicId])
   @@index([status, publishedAt, publicId])
@@ -384,6 +386,48 @@ model Inventory {
   quantityAvailable Int     @map("quantity_available")
 
   @@map("inventory")
+}
+
+model Cart {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @unique @map("user_id") @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  version   Int                 @default(1)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items     CartItem[]
+  commands  CartCommandReplay[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  publicId          String   @unique @map("public_id") @db.VarChar(26)
+  cartId            String   @map("cart_id") @db.Uuid
+  cart              Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  artworkId         String   @map("artwork_id") @db.Uuid
+  artwork           Artwork  @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  quantity          Int
+  unitPriceSnapshot Decimal  @map("unit_price_snapshot") @db.Decimal(15, 2)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([cartId, artworkId])
+  @@index([artworkId])
+  @@map("cart_items")
+}
+
+model CartCommandReplay {
+  cartId      String   @map("cart_id") @db.Uuid
+  cart        Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  operation   String   @db.VarChar(32)
+  keyDigest   String   @map("key_digest") @db.Char(64)
+  fingerprint String   @db.Char(64)
+  response    Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([cartId, operation, keyDigest])
+  @@map("cart_command_replays")
 }
 
 model ArtworkTranslation {
