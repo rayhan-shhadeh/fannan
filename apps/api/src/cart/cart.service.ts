@@ -7,7 +7,7 @@ import { Prisma, type Cart } from '../generated/prisma/client.js';
 import { ApiProblem } from '../http/api-error.js';
 
 const purchasable = {
-  ...eligibleArtwork, type: 'physical', currency: 'USD', basePrice: { gt: 0 },
+  ...eligibleArtwork, type: 'physical', currency: 'ILS', basePrice: { gt: 0 },
 } as const satisfies Prisma.ArtworkWhereInput;
 
 const priceAndStock = {
@@ -34,7 +34,7 @@ function minorUnits(value: Prisma.Decimal): number {
 }
 
 function money(value: Prisma.Decimal) {
-  return { amount: minorUnits(value), currency: 'USD' };
+  return { amount: minorUnits(value), currency: 'ILS' };
 }
 
 function cartId(userId: string): string {
@@ -74,7 +74,7 @@ export class CartService {
     });
     const representation = {
       id: cartId(userId), items, subtotal: money(subtotal), discounts: money(new Prisma.Decimal(0)),
-      total: money(subtotal), currency: 'USD', version: cart?.version ?? 1,
+      total: money(subtotal), currency: 'ILS', version: cart?.version ?? 1,
     };
     return { cart: representation, warnings };
   }

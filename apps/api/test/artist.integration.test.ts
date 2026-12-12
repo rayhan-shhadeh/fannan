@@ -267,7 +267,7 @@ const catalogDraft = (id: string) => ({
   title: 'لوحة زَيْتُون', description: 'لوحة زيتية عن أرض الزيتون', medium: 'Oil', materials: ['canvas'],
   translations: [{ locale: 'en', title: 'Olive landscape', description: 'Oil painting of an olive grove' }],
   sourceLocale: 'ar', type: 'physical', supplyType: 'unique',
-  stock: { quantityAvailable: 1, quantityTotal: 1 }, price: { amount: 12345, currency: 'USD' },
+  stock: { quantityAvailable: 1, quantityTotal: 1 }, price: { amount: 12345, currency: 'ILS' },
   dimensions: { widthMm: 320, heightMm: 240 },
   categoryIds: [mktCategory], tags: ['original'], media: [{ id, alt: 'Olive tree on a green hillside' }],
 });
@@ -325,7 +325,7 @@ test('catalog end-to-end requires staff review and exposes only eligible bilingu
   const listing = await payload<{ title: string; price: { amount: number; currency: string }; media: { id: string }[] }>(
     await request(product + '?locale=en'), 200);
   assert.equal(listing.title, 'Olive landscape');
-  assert.deepEqual(listing.price, { amount: 12345, currency: 'USD' });
+  assert.deepEqual(listing.price, { amount: 12345, currency: 'ILS' });
   assert.equal(listing.media[0]?.id, artworkImage);
   assert.doesNotMatch(JSON.stringify(listing), /Private statement|readyKey|ownerId/);
   await payload(await request('/media/' + artworkImage), 200);
@@ -428,7 +428,7 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   assert.ok(item);
   assert.deepEqual(await payload<CartView>(retry, 201), cart);
   assert.equal(cart.id, empty.id);
-  assert.deepEqual(cart.total, { amount: 12345, currency: 'USD' });
+  assert.deepEqual(cart.total, { amount: 12345, currency: 'ILS' });
   assert.equal(cart.version, 2);
   assert.equal((await payload<{ error: { code: string } }>(await add(edition.id, 1, 1, key), 409)).error.code,
     'IDEMPOTENCY_KEY_REUSED');
@@ -453,7 +453,7 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   assert.ok(editionItem);
   const updated = await payload<CartView>(
     await change('PATCH', '/cart/items/' + editionItem.itemId, buyer, 4, { quantity: 3 }), 200);
-  assert.deepEqual(updated.total, { amount: 49380, currency: 'USD' });
+  assert.deepEqual(updated.total, { amount: 49380, currency: 'ILS' });
 
   const product = await db.artwork.findUniqueOrThrow({ where: { publicId: unique.id }, include: { inventory: true } });
   assert.equal(product.inventory?.quantityAvailable, 1);
@@ -461,11 +461,11 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   const refreshed = await payload<{ cart: CartView; warnings: { itemId: string; code: string }[] }>(
     await post('/cart/validate', buyer, {}), 200);
   assert.equal(refreshed.cart.version, 5);
-  assert.deepEqual(refreshed.cart.total, { amount: 47034, currency: 'USD' });
+  assert.deepEqual(refreshed.cart.total, { amount: 47034, currency: 'ILS' });
   assert.deepEqual(refreshed.warnings, [{ itemId: item.itemId, code: 'PRICE_CHANGED' }]);
   await payload(await post('/products/' + unique.id + '/hide', artist, {}, unique.version), 200);
   const stale = await payload<typeof refreshed>(await post('/cart/validate', buyer, {}), 200);
-  assert.deepEqual(stale.cart.total, { amount: 37035, currency: 'USD' });
+  assert.deepEqual(stale.cart.total, { amount: 37035, currency: 'ILS' });
   assert.deepEqual(stale.warnings, [{ itemId: item.itemId, code: 'PRODUCT_UNAVAILABLE' }]);
   const removed = await payload<CartView>(await change('DELETE', '/cart/items/' + item.itemId, buyer, 5), 200);
   assert.deepEqual(removed.items.map(({ productId }) => productId), [edition.id]);

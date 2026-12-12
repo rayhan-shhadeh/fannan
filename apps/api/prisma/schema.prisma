@@ -354,7 +354,7 @@ model Artwork {
   type            ArtworkType
   supplyType      ArtworkSupply      @map("supply_type")
   basePrice       Decimal?           @map("base_price") @db.Decimal(15, 2)
-  currency        String             @default("USD") @db.Char(3)
+  currency        String             @default("ILS") @db.Char(3)
   widthMm         Int?               @map("width_mm")
   heightMm        Int?               @map("height_mm")
   depthMm         Int?               @map("depth_mm")

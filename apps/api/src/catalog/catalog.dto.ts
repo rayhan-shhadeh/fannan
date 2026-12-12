@@ -25,9 +25,9 @@ class PriceDto {
   @IsInt() @Min(1) @Max(maximumAmount)
   amount!: number;
 
-  @ApiProperty({ enum: ['USD'] })
-  @IsIn(['USD'])
-  currency!: 'USD';
+  @ApiProperty({ enum: ['ILS'] })
+  @IsIn(['ILS'])
+  currency!: 'ILS';
 }
 
 class DimensionsDto {

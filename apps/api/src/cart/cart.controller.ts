@@ -31,7 +31,7 @@ class CartItemParam {
 
 class Money {
   @ApiProperty({ type: Number, description: 'Integer minor units' }) amount!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ enum: ['ILS'] }) currency!: 'ILS';
 }
 
 class CartItemResponse {
@@ -47,7 +47,7 @@ class CartResponse {
   @ApiProperty({ type: Money }) subtotal!: Money;
   @ApiProperty({ type: Money }) discounts!: Money;
   @ApiProperty({ type: Money }) total!: Money;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ enum: ['ILS'] }) currency!: 'ILS';
   @ApiProperty({ type: Number }) version!: number;
 }
 
