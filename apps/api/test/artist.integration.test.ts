@@ -473,3 +473,58 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   assert.deepEqual(cleared.items, []);
   assert.equal((await payload<CartView>(await request(cartPath, other), 200)).items.length, 1);
 });
+
+test('checkout creates one ILS COD order atomically and shipping events preserve payment separation', async () => {
+  const staff = await account([STAFF_DECIDE, catalogModerate, 'payments.collect', 'shipping.events']);
+  const artist = await approvedSeller(staff);
+  const buyer = await account();
+  const artworkImage = await upload(artist, image, true, 'artwork');
+  const draft = await payload<Submission>(await post(products, artist, catalogDraft(artworkImage)), 201);
+  const pending = await payload<Submission>(await post('/products/' + draft.id + '/publish', artist, {}, draft.version), 202);
+  await payload(await post('/admin/products/' + draft.id + '/moderate', staff, { action: 'approve', reason: 'Eligible' }, pending.version), 200);
+
+  const cart = await payload<CartView>(await request('/cart', buyer), 200);
+  await payload<CartView>(await post('/cart/items', buyer, { productId: draft.id, quantity: 1 }, cart.version), 201);
+  const shipping = { zone: 'west_bank', recipientName: 'QA Buyer', phone: '+970 599 123 456', city: 'Ramallah', addressLine1: 'Market Street 1' };
+  const quote = await payload<{ total: { amount: number; currency: string }; shipping: { amount: number } }>(
+    await post('/checkout/quote', buyer, shipping), 200);
+  assert.deepEqual(quote.total, { amount: 14845, currency: 'ILS' });
+  assert.equal(quote.shipping.amount, 2500);
+  const checkoutKey = randomUUID();
+  const order = await payload<{ id: string; status: string; version: number; payment: { id: string; status: string }; shipment: { id: string; status: string }; totals: { total: { amount: number; currency: string } } }>(
+    await post('/checkout', buyer, shipping, undefined, checkoutKey), 201);
+  assert.equal(order.status, 'pending_collection');
+  assert.deepEqual(order.totals.total, { amount: 14845, currency: 'ILS' });
+  assert.equal(order.payment.status, 'pending_collection');
+  assert.equal(order.shipment.status, 'pending');
+  assert.deepEqual(await payload(await post('/checkout', buyer, shipping, undefined, checkoutKey), 201), order);
+  assert.equal((await post('/checkout', buyer, { ...shipping, city: 'Jericho' }, undefined, checkoutKey)).status, 409);
+  const stored = await db.artwork.findUniqueOrThrow({ where: { publicId: draft.id }, include: { inventory: true } });
+  assert.equal(stored.inventory?.quantityAvailable, 0);
+  const payment = await payload<{ id: string; status: string; orderId: string }>(await request('/payments/' + order.payment.id, buyer), 200);
+  assert.equal(payment.status, 'pending_collection');
+  assert.equal((await post('/payments/' + payment.id + '/collect', buyer, { evidence: 'buyer cannot collect' })).status, 403);
+  assert.deepEqual(await payload(await post('/payments/' + payment.id + '/collect', staff, { evidence: 'delivery receipt QA' }), 200), { id: payment.id, status: 'collected' });
+  assert.equal((await post('/payments/' + payment.id + '/collect', staff, { evidence: 'delivery receipt QA' })).status, 200);
+  assert.equal((await post('/shipments/' + order.shipment.id + '/events', staff, { status: 'in_transit', trackingNumber: 'QA-TRACK-1' })).status, 200);
+  const delivered = await payload<{ status: string }>(await post('/shipments/' + order.shipment.id + '/events', staff, { status: 'delivered' }), 200);
+  assert.equal(delivered.status, 'delivered');
+  const finalOrder = await payload<{ status: string; payment: { status: string } }>(await request('/orders/' + order.id, buyer), 200);
+  assert.equal(finalOrder.status, 'delivered');
+  assert.equal(finalOrder.payment.status, 'collected');
+
+  const concurrentArtworkImage = await upload(artist, image, true, 'artwork');
+  const concurrentDraft = await payload<Submission>(await post(products, artist, { ...catalogDraft(concurrentArtworkImage), title: 'Concurrent unique' }), 201);
+  const concurrentPending = await payload<Submission>(await post('/products/' + concurrentDraft.id + '/publish', artist, {}, concurrentDraft.version), 202);
+  await payload(await post('/admin/products/' + concurrentDraft.id + '/moderate', staff, { action: 'approve', reason: 'Eligible' }, concurrentPending.version), 200);
+  const secondBuyer = await account();
+  const firstCart = await payload<CartView>(await request('/cart', buyer), 200);
+  const secondCart = await payload<CartView>(await request('/cart', secondBuyer), 200);
+  await payload(await post('/cart/items', buyer, { productId: concurrentDraft.id, quantity: 1 }, firstCart.version), 201);
+  await payload(await post('/cart/items', secondBuyer, { productId: concurrentDraft.id, quantity: 1 }, secondCart.version), 201);
+  const attempts = await Promise.all([
+    post('/checkout', buyer, { ...shipping, city: 'Ramallah' }),
+    post('/checkout', secondBuyer, { ...shipping, city: 'Nablus' }),
+  ]);
+  assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
+});

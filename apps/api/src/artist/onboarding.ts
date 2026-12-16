@@ -27,7 +27,7 @@ export function actor(request: IdentityRequest, response: Response, customer = f
   return { publicId: principal.profile.id, requestId: String(response.getHeader('X-Request-Id')) };
 }
 
-export function publicId(prefix: 'apa' | 'ape' | 'art' | 'ard' | 'ami' | 'prd' | 'amr'): string {
+export function publicId(prefix: 'apa' | 'ape' | 'art' | 'ard' | 'ami' | 'prd' | 'amr' | 'ord' | 'pay' | 'shp'): string {
   return prefix + '_' + randomBytes(16).toString('base64url');
 }
 

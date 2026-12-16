@@ -1,6 +1,6 @@
 # FANNAN commerce contract
 
-Version 0.2.0. Phase 5 Increment A implements the authenticated cart. Offers are postponed from the first release. Paths are relative to `/api/v1`.
+Version 0.3.0. Phase 5 Increments A-E implement the authenticated cart, ILS checkout, COD payment collection, and local shipping events. Offers and international shipping are postponed from the first release. Paths are relative to `/api/v1`.
 
 ## Approved scope
 
@@ -64,9 +64,15 @@ The authenticated-only flow uses one persistent active cart per user. Section 6.
 ### Deferred endpoint inventory
 
 - Offers per 6.12 are reserved and return an unavailable-feature response in the first release. When enabled, they will use `POST /products/{id}/offers`, `GET /offers`, `GET /offers/{id}`, and the counter, accept, reject and expire commands.
-- Checkout and orders per 6.9 use `POST /checkout/quote`, `POST /checkout`, `GET /orders`, and `GET /orders/{id}`, with scoped artist and order lifecycle endpoints after policy approval. The authority-approved authenticated flow derives the buyer from the principal and excludes the guest session fields.
-- Payment reads and authorized COD event commands depend on the policy above. The explicit Phase 5 decision excludes payment intent and online payment webhook routes from 6.10.
-- Shipping per 6.11 uses shipping methods/quotes, order shipments, label and tracking routes, and verified carrier events. Field-level DTOs and OpenAPI for these operations await the corresponding policy.
+- Checkout and orders are implemented as `POST /checkout/quote`, `POST /checkout`, `GET /orders`, `GET /orders/{id}`, and `POST /orders/{id}/cancel`.
+- Payment reads and authorized COD collection are implemented as `GET /payments/{id}` and `POST /payments/{id}/collect`. Payment intent and online-payment webhook routes remain excluded.
+- Local shipping is implemented as `GET /shipping/methods`, `POST /shipping/quotes`, and permission-protected `POST /shipments/{id}/events`. Live carrier labels/tracking integrations remain gated.
+
+### Implemented Phase 5 contract
+
+Checkout accepts the authenticated cart plus a local shipping address and an idempotency key. It rejects mixed-artist carts, digital products, stale prices, unavailable listings, invalid inventory, and totals above 999 ILS (99,900 agorot). Successful checkout atomically decrements stock, creates one order/payment/shipment aggregate, and clears the cart. Replays return the original response; a reused key with different input returns 409.
+
+Orders begin in `pending_collection`; shipment transitions are `pending -> created -> in_transit -> delivered` (or `exception`/`cancelled` where permitted). COD collection is independent and requires `payments.collect` or admin authorization plus evidence. Delivery never implies collection. Cancellation is allowed before shipment creation and releases stock once. All command mutations use PostgreSQL transactions, optimistic versions, idempotency replay records, and per-artwork advisory locks.
 
 ### Proposed lifecycle diagrams for approval
 
@@ -120,7 +126,7 @@ Optional rate overrides use the existing environment convention. Set `AUTH_RATE_
 
 ## Verification and release decision
 
-**NO-GO for a Phase 5 commerce release.** The COD order journey, shipment events, collection evidence and concurrent final purchase remain gated by the decisions above. The cart's concurrent-write checks cover idempotency and version conflicts. They do not assert purchase or inventory-reservation behavior.
+**Phase 5 implementation verification:** the commerce integration journey is green against disposable PostgreSQL and Redis. Production carrier integration, international shipping/currency conversion, and offers remain intentionally unavailable.
 
 | Executed from the repository root on Windows | Result |
 | --- | --- |
@@ -129,6 +135,7 @@ Optional rate overrides use the existing environment convention. Set `AUTH_RATE_
 | `pnpm.cmd test` | 19 foundation and unit tests passed. |
 | `node --test apps/api/dist-test/test/database.test.js apps/api/dist-test/test/identity.integration.test.js apps/api/dist-test/test/artist.integration.test.js` | 24 tests passed with disposable PostgreSQL and Redis, including the new cart HTTP integration test. The artist/catalog integration suite uses object storage and scanner test doubles. |
 | `pnpm.cmd --filter @fannan/api db:validate`, `db:deploy`, `db:status`, then `db:deploy` again | Validation passed. Four migrations applied to a fresh database. Status was up to date and the repeated deploy found no pending migrations. |
+| `pnpm.cmd --filter @fannan/api test:commerce` with isolated Compose PostgreSQL/Redis | Passed: checkout, ILS totals, COD collection authorization/idempotency, shipment delivery, and concurrent unique-stock checkout (1x 201, 1x 409). Seven migrations applied from scratch. |
 | `node --check apps/api/.cache/phase5-cart-acceptance.mjs`, then `& '.\apps\api\.cache\phase5-cart-env.ps1'` | The compiled API passed 51 acceptance checks over 94 HTTP requests. The run used disposable PostgreSQL 17.9 and Redis 7.4.8, plus live RustFS and ClamAV 1.5.5. |
 
 The cart integration test verified physical artwork, cross-user isolation, rejection of digital listings and insufficient stock, unique and multi-quantity constraints, authoritative price refresh, rejection of client-supplied price and buyer ID, no stock reservation, simultaneous retries, stale updates, removal and clearing.
