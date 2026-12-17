@@ -30,7 +30,7 @@ class CartItemParam {
 }
 
 class Money {
-  @ApiProperty({ type: Number, description: 'Integer minor units' }) amount!: number;
+  @ApiProperty({ type: Number, description: 'Integer minor-unit amount; 100 minor units equal ₪1.00' }) amountMinor!: number;
   @ApiProperty({ enum: ['ILS'] }) currency!: 'ILS';
 }
 

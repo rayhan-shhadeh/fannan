@@ -36,7 +36,7 @@ The following are explicitly recorded in `COMMERCE_CONTRACT.md` and are implemen
 
 - Authenticated-only checkout: implemented.
 - Physical published products only: implemented.
-- ILS/agorot for catalog, cart, checkout, order, shipping, and COD: implemented for the current path.
+- ILS minor-unit amounts for catalog, cart, checkout, order, shipping, and COD: implemented for the current path. Prices are displayed as shekels with `₪`; 100 minor units equal ₪1.00.
 - COD only: implemented; online payments are excluded.
 - Local Palestinian zones and international shipping disabled: implemented as a first-release boundary.
 - 999 ILS COD cap: enforced in the service and database constraint.
@@ -49,10 +49,10 @@ The contract is internally clear about the MVP reduction. It is not consistent w
 
 Current path:
 
-1. Catalog DTO accepts only `ILS`; catalog stores decimal major units and converts request agorot by dividing by 100.
+1. Catalog DTO accepts only `ILS`; catalog stores decimal shekel amounts and converts request minor units by dividing by 100.
 2. The ILS migration changes the artwork default and rejects existing non-ILS rows unless an approved conversion has happened.
-3. Cart returns integer agorot and `ILS`.
-4. Checkout reads the catalog decimal price, calculates shipping in decimal ILS, persists decimal order/payment/shipment amounts, and returns agorot.
+3. Cart returns integer minor-unit amounts and `ILS`; clients format them as shekels with `₪`.
+4. Checkout reads the catalog decimal price, calculates shipping in decimal ILS, persists decimal order/payment/shipment amounts, and returns minor-unit amounts.
 5. COD payment is constrained to ILS.
 
 No active USD-to-ILS conversion exists, which is correct for the approved first release. The original catalog migration contains a USD default, but the later ILS migration changes the default and rejects non-ILS data; migration replay passed. There is no offer currency path because offers do not exist.

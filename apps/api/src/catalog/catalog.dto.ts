@@ -23,7 +23,7 @@ const text = /^[^\u0000\uD800-\uDFFF]+$/u;
 class PriceDto {
   @ApiProperty({ type: Number, minimum: 1, maximum: maximumAmount })
   @IsInt() @Min(1) @Max(maximumAmount)
-  amount!: number;
+  amountMinor!: number;
 
   @ApiProperty({ enum: ['ILS'] })
   @IsIn(['ILS'])

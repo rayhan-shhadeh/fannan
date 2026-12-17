@@ -32,7 +32,7 @@ function metadata(input: EditArtworkDto) {
     year: input.year, materials: input.materials, widthMm: input.dimensions?.widthMm,
     heightMm: input.dimensions?.heightMm,
     depthMm: input.dimensions === undefined ? undefined : input.dimensions.depthMm ?? null,
-    basePrice: input.price ? new Prisma.Decimal(input.price.amount).div(100) : undefined,
+    basePrice: input.price ? new Prisma.Decimal(input.price.amountMinor).div(100) : undefined,
     currency: input.price?.currency,
   };
 }

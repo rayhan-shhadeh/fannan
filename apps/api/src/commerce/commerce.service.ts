@@ -13,7 +13,7 @@ const orderInclude = { items: true, payment: true, shipment: true } as const;
 type OrderRecord = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 
 function fingerprint(value: object) { return createHash('sha256').update(JSON.stringify(value)).digest('hex'); }
-function money(value: Prisma.Decimal) { return { amount: value.mul(100).toNumber(), currency: 'ILS' }; }
+function money(value: Prisma.Decimal) { return { amountMinor: value.mul(100).toNumber(), currency: 'ILS' }; }
 function clean(value: string) { return value.trim(); }
 
 function view(order: OrderRecord) {
@@ -43,7 +43,7 @@ export class CommerceService {
   }
 
   shippingMethods() {
-    return { currency: 'ILS', international: false, methods: Object.entries(rates).map(([zone, cost]) => ({ zone, amount: money(cost), expiresInSeconds: 1800 })) };
+    return { currency: 'ILS', international: false, methods: Object.entries(rates).map(([zone, cost]) => ({ zone, amountMinor: money(cost), expiresInSeconds: 1800 })) };
   }
 
   async checkout(actor: Actor, key: string, input: CheckoutInput) {

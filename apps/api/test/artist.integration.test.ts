@@ -267,7 +267,7 @@ const catalogDraft = (id: string) => ({
   title: 'لوحة زَيْتُون', description: 'لوحة زيتية عن أرض الزيتون', medium: 'Oil', materials: ['canvas'],
   translations: [{ locale: 'en', title: 'Olive landscape', description: 'Oil painting of an olive grove' }],
   sourceLocale: 'ar', type: 'physical', supplyType: 'unique',
-  stock: { quantityAvailable: 1, quantityTotal: 1 }, price: { amount: 12345, currency: 'ILS' },
+  stock: { quantityAvailable: 1, quantityTotal: 1 }, price: { amountMinor: 12345, currency: 'ILS' },
   dimensions: { widthMm: 320, heightMm: 240 },
   categoryIds: [mktCategory], tags: ['original'], media: [{ id, alt: 'Olive tree on a green hillside' }],
 });
@@ -322,10 +322,10 @@ test('catalog end-to-end requires staff review and exposes only eligible bilingu
   const approval = await payload<Submission>(await post('/admin/products/' + draft.id + '/moderate', staff,
     { action: 'approve', reason: 'Reviewed image, category and listing' }, pending.version), 200);
   assert.equal(approval.status, 'published');
-  const listing = await payload<{ title: string; price: { amount: number; currency: string }; media: { id: string }[] }>(
+  const listing = await payload<{ title: string; price: { amountMinor: number; currency: string }; media: { id: string }[] }>(
     await request(product + '?locale=en'), 200);
   assert.equal(listing.title, 'Olive landscape');
-  assert.deepEqual(listing.price, { amount: 12345, currency: 'ILS' });
+  assert.deepEqual(listing.price, { amountMinor: 12345, currency: 'ILS' });
   assert.equal(listing.media[0]?.id, artworkImage);
   assert.doesNotMatch(JSON.stringify(listing), /Private statement|readyKey|ownerId/);
   await payload(await request('/media/' + artworkImage), 200);
@@ -383,8 +383,8 @@ test('catalog inventory updates enforce ownership, supply, stock bounds and opti
 type CartView = {
   id: string;
   version: number;
-  items: { itemId: string; productId: string; quantity: number; unitPrice: { amount: number; currency: string } }[];
-  total: { amount: number; currency: string };
+  items: { itemId: string; productId: string; quantity: number; unitPrice: { amountMinor: number; currency: string } }[];
+  total: { amountMinor: number; currency: string };
 };
 
 test('cart uses current catalog price, rejects ineligible listings, and never reserves inventory', async () => {
@@ -428,7 +428,7 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   assert.ok(item);
   assert.deepEqual(await payload<CartView>(retry, 201), cart);
   assert.equal(cart.id, empty.id);
-  assert.deepEqual(cart.total, { amount: 12345, currency: 'ILS' });
+  assert.deepEqual(cart.total, { amountMinor: 12345, currency: 'ILS' });
   assert.equal(cart.version, 2);
   assert.equal((await payload<{ error: { code: string } }>(await add(edition.id, 1, 1, key), 409)).error.code,
     'IDEMPOTENCY_KEY_REUSED');
@@ -453,7 +453,7 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   assert.ok(editionItem);
   const updated = await payload<CartView>(
     await change('PATCH', '/cart/items/' + editionItem.itemId, buyer, 4, { quantity: 3 }), 200);
-  assert.deepEqual(updated.total, { amount: 49380, currency: 'ILS' });
+  assert.deepEqual(updated.total, { amountMinor: 49380, currency: 'ILS' });
 
   const product = await db.artwork.findUniqueOrThrow({ where: { publicId: unique.id }, include: { inventory: true } });
   assert.equal(product.inventory?.quantityAvailable, 1);
@@ -461,11 +461,11 @@ test('cart uses current catalog price, rejects ineligible listings, and never re
   const refreshed = await payload<{ cart: CartView; warnings: { itemId: string; code: string }[] }>(
     await post('/cart/validate', buyer, {}), 200);
   assert.equal(refreshed.cart.version, 5);
-  assert.deepEqual(refreshed.cart.total, { amount: 47034, currency: 'ILS' });
+  assert.deepEqual(refreshed.cart.total, { amountMinor: 47034, currency: 'ILS' });
   assert.deepEqual(refreshed.warnings, [{ itemId: item.itemId, code: 'PRICE_CHANGED' }]);
   await payload(await post('/products/' + unique.id + '/hide', artist, {}, unique.version), 200);
   const stale = await payload<typeof refreshed>(await post('/cart/validate', buyer, {}), 200);
-  assert.deepEqual(stale.cart.total, { amount: 37035, currency: 'ILS' });
+  assert.deepEqual(stale.cart.total, { amountMinor: 37035, currency: 'ILS' });
   assert.deepEqual(stale.warnings, [{ itemId: item.itemId, code: 'PRODUCT_UNAVAILABLE' }]);
   const removed = await payload<CartView>(await change('DELETE', '/cart/items/' + item.itemId, buyer, 5), 200);
   assert.deepEqual(removed.items.map(({ productId }) => productId), [edition.id]);
@@ -486,15 +486,15 @@ test('checkout creates one ILS COD order atomically and shipping events preserve
   const cart = await payload<CartView>(await request('/cart', buyer), 200);
   await payload<CartView>(await post('/cart/items', buyer, { productId: draft.id, quantity: 1 }, cart.version), 201);
   const shipping = { zone: 'west_bank', recipientName: 'QA Buyer', phone: '+970 599 123 456', city: 'Ramallah', addressLine1: 'Market Street 1' };
-  const quote = await payload<{ total: { amount: number; currency: string }; shipping: { amount: number } }>(
+  const quote = await payload<{ total: { amountMinor: number; currency: string }; shipping: { amountMinor: number } }>(
     await post('/checkout/quote', buyer, shipping), 200);
-  assert.deepEqual(quote.total, { amount: 14845, currency: 'ILS' });
-  assert.equal(quote.shipping.amount, 2500);
+  assert.deepEqual(quote.total, { amountMinor: 14845, currency: 'ILS' });
+  assert.equal(quote.shipping.amountMinor, 2500);
   const checkoutKey = randomUUID();
-  const order = await payload<{ id: string; status: string; version: number; payment: { id: string; status: string }; shipment: { id: string; status: string }; totals: { total: { amount: number; currency: string } } }>(
+  const order = await payload<{ id: string; status: string; version: number; payment: { id: string; status: string }; shipment: { id: string; status: string }; totals: { total: { amountMinor: number; currency: string } } }>(
     await post('/checkout', buyer, shipping, undefined, checkoutKey), 201);
   assert.equal(order.status, 'pending_collection');
-  assert.deepEqual(order.totals.total, { amount: 14845, currency: 'ILS' });
+  assert.deepEqual(order.totals.total, { amountMinor: 14845, currency: 'ILS' });
   assert.equal(order.payment.status, 'pending_collection');
   assert.equal(order.shipment.status, 'pending');
   assert.deepEqual(await payload(await post('/checkout', buyer, shipping, undefined, checkoutKey), 201), order);
