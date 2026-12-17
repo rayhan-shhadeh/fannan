@@ -43,7 +43,7 @@ export function publicFields(row: ArtworkRecord, locale: CatalogLocale) {
     artist: { id: row.artistProfile.publicId, displayName: row.artistProfile.displayName },
     ...localized(row, locale), medium: row.medium, materials: row.materials, year: row.year, edition: row.edition,
     type: row.type, supplyType: row.supplyType,
-    price: row.basePrice ? { amount: row.basePrice.mul(100).toNumber(), currency: row.currency } : null,
+    price: row.basePrice ? { amountMinor: row.basePrice.mul(100).toNumber(), currency: row.currency } : null,
     categoryIds: row.categories.map(({ category }) => category.publicId), tags: row.tags.map(({ tag }) => tag.slug),
     dimensions: row.widthMm !== null && row.heightMm !== null ?
       { widthMm: row.widthMm, heightMm: row.heightMm, depthMm: row.depthMm } : null,

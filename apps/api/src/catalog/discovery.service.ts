@@ -266,7 +266,7 @@ export class DiscoveryService {
         distinct: ['medium'], orderBy: { medium: 'asc' }, take: 100,
       }),
     ]);
-    return { categories: categories.data, media: media.map(({ medium }) => medium), currency: 'USD',
+    return { categories: categories.data, media: media.map(({ medium }) => medium), currency: 'ILS',
       kinds: ['physical', 'digital'], availability: ['in-stock', 'out-of-stock'] };
   }
 }

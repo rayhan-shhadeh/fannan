@@ -55,6 +55,9 @@ model User {
   artistCommands  ArtistCommandReplay[]
   artworkReviews  ArtworkModeration[]
   cart            Cart?
+  orders          Order[]
+  orderCommands   OrderCommandReplay[]
+  shipmentEvents  ShipmentEvent[]
 
   @@index([email, deletedAt])
   @@map("users")
@@ -185,6 +188,8 @@ model ArtistProfile {
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
   applications       ArtistApplication[]
   artworks           Artwork[]
+  orders             Order[]
+  orderItems         OrderItem[]
 
   @@map("artist_profiles")
 }
@@ -354,7 +359,7 @@ model Artwork {
   type            ArtworkType
   supplyType      ArtworkSupply      @map("supply_type")
   basePrice       Decimal?           @map("base_price") @db.Decimal(15, 2)
-  currency        String             @default("USD") @db.Char(3)
+  currency        String             @default("ILS") @db.Char(3)
   widthMm         Int?               @map("width_mm")
   heightMm        Int?               @map("height_mm")
   depthMm         Int?               @map("depth_mm")
@@ -372,6 +377,7 @@ model Artwork {
   reviews         ArtworkModeration[]
   documents       ArtworkSearchDocument[]
   cartItems       CartItem[]
+  orderItems      OrderItem[]
 
   @@index([artistProfileId, createdAt, publicId])
   @@index([status, publishedAt, publicId])
@@ -428,6 +434,154 @@ model CartCommandReplay {
 
   @@id([cartId, operation, keyDigest])
   @@map("cart_command_replays")
+}
+
+enum OrderStatus {
+  pending_collection
+  fulfilling
+  shipped
+  delivered
+  cancelled
+}
+
+enum PaymentStatus {
+  pending_collection
+  collected
+  refused
+  disputed
+}
+
+enum PaymentMethod {
+  cash_on_delivery
+}
+
+enum ShippingZone {
+  west_bank
+  jerusalem
+  lands_48
+}
+
+enum ShipmentStatus {
+  pending
+  created
+  in_transit
+  delivered
+  exception
+  cancelled
+}
+
+model Order {
+  id                String         @id @default(uuid()) @db.Uuid
+  publicId          String         @unique @map("public_id") @db.VarChar(26)
+  buyerId           String         @map("buyer_id") @db.Uuid
+  buyer             User           @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  artistProfileId   String         @map("artist_profile_id") @db.Uuid
+  artistProfile     ArtistProfile  @relation(fields: [artistProfileId], references: [id], onDelete: Restrict)
+  status            OrderStatus    @default(pending_collection)
+  subtotal          Decimal        @db.Decimal(15, 2)
+  shippingAmount    Decimal        @map("shipping_amount") @db.Decimal(15, 2)
+  totalAmount       Decimal        @map("total_amount") @db.Decimal(15, 2)
+  currency          String         @default("ILS") @db.Char(3)
+  paymentMethod     PaymentMethod  @default(cash_on_delivery) @map("payment_method")
+  shippingZone      ShippingZone   @map("shipping_zone")
+  recipientName     String         @map("recipient_name") @db.VarChar(255)
+  phone             String         @db.VarChar(32)
+  city              String         @db.VarChar(120)
+  addressLine1      String         @map("address_line1") @db.VarChar(255)
+  addressLine2      String?        @map("address_line2") @db.VarChar(255)
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cancelledAt       DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  items             OrderItem[]
+  payment           Payment?
+  shipment          Shipment?
+
+  @@index([buyerId, createdAt, publicId])
+  @@index([artistProfileId, createdAt, publicId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id              String        @id @default(uuid()) @db.Uuid
+  orderId         String        @map("order_id") @db.Uuid
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  artworkId       String        @map("artwork_id") @db.Uuid
+  artwork         Artwork       @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  artistProfileId String        @map("artist_profile_id") @db.Uuid
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Restrict)
+  titleSnapshot   String        @map("title_snapshot") @db.VarChar(255)
+  quantity        Int
+  unitPrice       Decimal       @map("unit_price") @db.Decimal(15, 2)
+  totalPrice      Decimal       @map("total_price") @db.Decimal(15, 2)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@index([artworkId])
+  @@map("order_items")
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  publicId    String        @unique @map("public_id") @db.VarChar(26)
+  orderId     String        @unique @map("order_id") @db.Uuid
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status      PaymentStatus @default(pending_collection)
+  method      PaymentMethod @default(cash_on_delivery)
+  amount      Decimal       @db.Decimal(15, 2)
+  currency    String        @default("ILS") @db.Char(3)
+  version     Int           @default(1)
+  collectedAt DateTime?     @map("collected_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Shipment {
+  id          String         @id @default(uuid()) @db.Uuid
+  publicId    String         @unique @map("public_id") @db.VarChar(26)
+  orderId     String         @unique @map("order_id") @db.Uuid
+  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status      ShipmentStatus @default(pending)
+  zone        ShippingZone
+  cost        Decimal        @db.Decimal(15, 2)
+  trackingNumber String?     @map("tracking_number") @db.VarChar(120)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  events      ShipmentEvent[]
+
+  @@index([status, createdAt])
+  @@map("shipments")
+}
+
+model OrderCommandReplay {
+  actorId     String   @map("actor_id") @db.Uuid
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  operation   String   @db.VarChar(64)
+  keyDigest   String   @map("key_digest") @db.Char(64)
+  fingerprint String   @db.Char(64)
+  response    Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([actorId, operation, keyDigest])
+  @@map("order_command_replays")
+}
+
+model ShipmentEvent {
+  id          String         @id @default(uuid()) @db.Uuid
+  shipmentId  String         @map("shipment_id") @db.Uuid
+  shipment    Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  eventKey    String         @unique @map("event_key") @db.VarChar(128)
+  status      ShipmentStatus
+  trackingNumber String?     @map("tracking_number") @db.VarChar(120)
+  actorId     String         @map("actor_id") @db.Uuid
+  actor       User           @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([shipmentId, createdAt])
+  @@map("shipment_events")
 }
 
 model ArtworkTranslation {

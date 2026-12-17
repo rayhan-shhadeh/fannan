@@ -7,7 +7,7 @@ import { Prisma, type Cart } from '../generated/prisma/client.js';
 import { ApiProblem } from '../http/api-error.js';
 
 const purchasable = {
-  ...eligibleArtwork, type: 'physical', currency: 'USD', basePrice: { gt: 0 },
+  ...eligibleArtwork, type: 'physical', currency: 'ILS', basePrice: { gt: 0 },
 } as const satisfies Prisma.ArtworkWhereInput;
 
 const priceAndStock = {
@@ -26,15 +26,15 @@ function digest(value: string) {
 }
 
 function minorUnits(value: Prisma.Decimal): number {
-  const amount = value.mul(100).toNumber();
-  if (!Number.isSafeInteger(amount)) {
+  const amountMinor = value.mul(100).toNumber();
+  if (!Number.isSafeInteger(amountMinor)) {
     throw new ApiProblem(422, 'INVALID_CART_TOTAL', 'Cart total exceeds the supported amount');
   }
-  return amount;
+  return amountMinor;
 }
 
 function money(value: Prisma.Decimal) {
-  return { amount: minorUnits(value), currency: 'USD' };
+  return { amountMinor: minorUnits(value), currency: 'ILS' };
 }
 
 function cartId(userId: string): string {
@@ -74,7 +74,7 @@ export class CartService {
     });
     const representation = {
       id: cartId(userId), items, subtotal: money(subtotal), discounts: money(new Prisma.Decimal(0)),
-      total: money(subtotal), currency: 'USD', version: cart?.version ?? 1,
+      total: money(subtotal), currency: 'ILS', version: cart?.version ?? 1,
     };
     return { cart: representation, warnings };
   }

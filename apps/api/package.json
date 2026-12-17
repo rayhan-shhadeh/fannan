@@ -23,6 +23,7 @@
     "test:artist": "pnpm test:compile && node --test dist-test/test/artist.integration.test.js",
     "test:catalog": "pnpm test:compile && node --test --test-name-pattern=catalog dist-test/test/artist.integration.test.js",
     "test:cart": "pnpm test:compile && node --test --test-name-pattern=^cart dist-test/test/artist.integration.test.js",
+    "test:commerce": "pnpm test:compile && node --test --test-name-pattern=checkout dist-test/test/artist.integration.test.js",
     "prisma:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:status": "prisma migrate status",
