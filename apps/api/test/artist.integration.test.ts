@@ -528,3 +528,29 @@ test('checkout creates one ILS COD order atomically and shipping events preserve
   ]);
   assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
 });
+
+test('checkout cancellation releases inventory exactly once before shipment creation', async () => {
+  const staff = await account([STAFF_DECIDE, catalogModerate]);
+  const artist = await approvedSeller(staff);
+  const buyer = await account();
+  const artworkImage = await upload(artist, image, true, 'artwork');
+  const draft = await payload<Submission>(await post(products, artist, catalogDraft(artworkImage)), 201);
+  const pending = await payload<Submission>(await post('/products/' + draft.id + '/publish', artist, {}, draft.version), 202);
+  await payload(await post('/admin/products/' + draft.id + '/moderate', staff, { action: 'approve', reason: 'Eligible' }, pending.version), 200);
+  const cart = await payload<CartView>(await request('/cart', buyer), 200);
+  await payload<CartView>(await post('/cart/items', buyer, { productId: draft.id, quantity: 1 }, cart.version), 201);
+  const shipping = { zone: 'west_bank', recipientName: 'Cancel Buyer', phone: '+970 599 123 456', city: 'Ramallah', addressLine1: 'Market Street 2' };
+  const order = await payload<{ id: string; status: string; version: number; shipment: { status: string } }>(
+    await post('/checkout', buyer, shipping, undefined, randomUUID()), 201);
+  assert.equal(order.status, 'pending_collection');
+  assert.equal(order.shipment.status, 'pending');
+  const cancelled = await payload<{ status: string; shipment: { status: string }; version: number }>(
+    await post('/orders/' + order.id + '/cancel', buyer, {}, order.version), 200);
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.shipment.status, 'cancelled');
+  const stored = await db.artwork.findUniqueOrThrow({ where: { publicId: draft.id }, include: { inventory: true } });
+  assert.equal(stored.inventory?.quantityAvailable, 1);
+  assert.equal((await post('/orders/' + order.id + '/cancel', buyer, {}, cancelled.version)).status, 409);
+  const after = await db.artwork.findUniqueOrThrow({ where: { publicId: draft.id }, include: { inventory: true } });
+  assert.equal(after.inventory?.quantityAvailable, 1);
+});

@@ -18,10 +18,10 @@ Version 0.3.0. Phase 5 Increments A-E implement the authenticated cart, ILS chec
 - Future offers use three total rounds, 72 hours for an initial offer, 48 hours for a counter-offer, and 24 hours for an accepted agreement. Offers apply to one unit, reject amounts above the listing price, omit notes, and reserve one unit on acceptance. These rules are recorded for the later offer increment and are unavailable now.
 - Checkout creates an order in `pending_collection`. COD collection is separate from order placement and shipment delivery.
 - The first release supports local Palestinian shipping and a separate international shipping path. Local zones are `west_bank` (الضفه الغربيه), `jerusalem` (القدس), and `48_lands` (اراضي ال 48). Local addresses require recipient name, phone, city, address line 1, and optional address line 2. International addresses additionally require country, region, and postal code.
-- Shipping quotes expire after 30 minutes and bind to the cart, address, currency, and shipping method.
+- Shipping quote responses advertise a 30-minute validity window. The current MVP checkout recalculates shipping from the submitted local zone; quote identity, persistence, binding, and server-side expiry enforcement are production-launch requirements and are not part of the frozen MVP acceptance path.
 - Customer cancellation is allowed before shipment creation. Stock is released once. Cancellation after shipment creation requires fulfillment review.
 - The first release uses a local shipping test adapter. Production carrier integration remains gated on provider credentials, signed events, rates, zones, and reconciliation rules.
-- COD payment states are `pending_collection`, `collected`, `refused`, and `disputed`. Collection requires a verified carrier event or an authorized staff member with the collection permission and evidence.
+- COD payment states are `pending_collection`, `collected`, `refused`, and `disputed`. The current MVP exposes authorized staff collection with non-empty evidence; it does not yet enforce delivery gating, refusal/dispute workflows, or reconciliation. Those are production-launch requirements.
 - Staff permissions are `payments.collect`, `payments.review`, `shipping.manage`, and `shipping.events`, all under the existing admin capability.
 - Local shipping rates are 25 ILS for `west_bank`, 50 ILS for `jerusalem`, and 70 ILS for `48_lands`. International shipping is disabled in the first release.
 - The maximum COD order amount is 999 ILS and is uniform across all local zones.

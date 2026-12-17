@@ -82,7 +82,7 @@ pnpm.cmd --filter @fannan/api test          PASS; 19/19 tests
 
 Migration files were unchanged, so no migration replay was required for this terminology-only change. The schema validation command passed.
 
-Blocked:
+Previously blocked, now completed:
 
 ```text
 pnpm.cmd --filter @fannan/api test:commerce
@@ -94,7 +94,7 @@ The test could not start its disposable PostgreSQL/Redis environment because Doc
 failed to connect to the docker API ... dockerDesktopLinuxEngine ... The system cannot find the file specified
 ```
 
-Therefore the post-normalization commerce integration test is **not claimed as passed**. A prior pre-normalization commerce run existed, but it does not substitute for rerunning after the API field rename.
+The isolated project `fannan-postnorm-final-20261217` applied all seven migrations and the post-normalization commerce suite passed 2/2 tests, including catalog/cart/quote/order/shipping/COD `amountMinor` assertions and exactly-once cancellation stock release. The disposable project and volume were removed. A prior pre-normalization run was not used as a substitute.
 
 ## 7. Compatibility concerns
 
@@ -102,7 +102,7 @@ Therefore the post-normalization commerce integration test is **not claimed as p
 
 This is still a versioned API response/request-field change for any external client not present in this repository. Before deployment, clients must migrate from `amount` to `amountMinor`, or a separate compatibility alias/version must be approved. Database compatibility is unaffected.
 
-Final status: terminology normalization is implemented and static/foundation verification passes; commerce integration verification remains blocked until Docker Desktop is running.
+Final status: terminology normalization and post-normalization commerce integration verification are complete.
 
 ## 8. Post-normalization commerce verification (2026-12-17)
 
@@ -114,18 +114,18 @@ docker context show
 docker info --format '{{.ServerVersion}} {{.OperatingSystem}}'
 ```
 
-Result: **BLOCKED**. The selected context was `desktop-linux`, but Docker Desktop's Linux engine was unavailable because the `dockerDesktopLinuxEngine` named pipe did not exist. The client reported Docker 29.1.3, but no server connection was available.
+Result: **PASS**. The selected context was `desktop-linux`; Docker Desktop 4.55.0 and Linux engine 29.1.3 were reachable.
 
 The attempted isolated commerce command was:
 
 ```text
-docker compose -p fannan-currency-20261217 --env-file .env.example up -d --wait --wait-timeout 90
+docker compose -p fannan-postnorm-final-20261217 --env-file .env.example up -d --wait --wait-timeout 90
 pnpm.cmd --filter @fannan/api db:deploy
 pnpm.cmd --filter @fannan/api test:commerce
-docker compose -p fannan-currency-20261217 down --volumes
+docker compose -p fannan-postnorm-final-20261217 down --volumes
 ```
 
-It could not start PostgreSQL or Redis because the Docker engine was unavailable. No substitute integration result is claimed.
+PostgreSQL and Redis started successfully, migrations deployed from empty state, and the disposable project was removed afterward.
 
 Repeated post-normalization static verification:
 
@@ -136,4 +136,4 @@ pnpm.cmd --filter @fannan/api build      PASS
 pnpm.cmd --filter @fannan/api test       PASS; 19/19 tests
 ```
 
-The updated `amountMinor` contract is covered by the changed catalog, cart, checkout, quote, order, shipping, payment fixtures, and assertions, but live PostgreSQL/Redis HTTP verification of those paths remains pending Docker Desktop recovery. Stored-value preservation is established by the unchanged Prisma schema/migrations and the unchanged numeric fixtures; it has not been revalidated through live commerce HTTP in this post-normalization run.
+The updated `amountMinor` contract is verified through live PostgreSQL/Redis HTTP assertions for catalog, cart, checkout, quote, order, shipping, and COD payment values. Stored-value preservation is verified by unchanged numeric expectations and successful replay of all seven unchanged migrations.
