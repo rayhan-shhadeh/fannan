@@ -1,0 +1,14 @@
+{
+  "name": "fannan",
+  "private": true,
+  "packageManager": "pnpm@11.2.2",
+  "engines": { "node": "^22.12.0 || ^24.0.0" },
+  "scripts": {
+    "dev": "pnpm --filter @fannan/api dev",
+    "lint": "pnpm --filter @fannan/api lint",
+    "typecheck": "pnpm --filter @fannan/api typecheck",
+    "build": "pnpm --filter @fannan/api build",
+    "test": "pnpm --filter @fannan/api test",
+    "test:db": "pnpm --filter @fannan/api test:db"
+  }
+}

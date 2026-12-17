@@ -1,0 +1,10 @@
+node_modules/
+.pnpm-store/
+.cache/
+dist/
+dist-test/
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/src/generated/
