@@ -12,8 +12,8 @@ export default async function HomePage({ params }: Readonly<{ params: Promise<{ 
     <>
       <SiteHeader locale={locale} copy={copy} />
       <main id="main" tabIndex={-1}>
-        <Hero copy={copy} />
-        <CategorySection copy={copy} result={categories} />
+        <Hero copy={copy} locale={locale} />
+        <CategorySection copy={copy} locale={locale} result={categories} />
         <FeaturedArtwork copy={copy} locale={locale} result={artwork} />
         <ArtistsSection copy={copy} result={artists} />
       </main>

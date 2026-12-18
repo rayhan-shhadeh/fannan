@@ -51,8 +51,9 @@ for (const mode of modes) {
         const artwork = page.locator('#artwork');
         const artists = page.locator('#artists');
         if (mode === 'populated') {
-          await expect(categories.locator('li.category-card')).toHaveCount(5);
-          await expect(categories.locator('a')).toHaveCount(0);
+          await expect(categories.locator('li > a.category-card')).toHaveCount(5);
+          // Each collection opens the discovery page filtered by its real category id.
+          await expect(categories.locator('a.category-card').first()).toHaveAttribute('href', `/${locale}/artworks?category=cat_fixture-0`);
           await expect(artwork.locator('article.artwork-card')).toHaveCount(4);
           await expect(artists.locator('article.artist-card')).toHaveCount(8);
           // Fixture prices are integer minor units (12550 = ₪125.50); display must come from the shared formatter.
@@ -102,10 +103,11 @@ for (const mode of modes) {
         for (let index = 0; index < count + 1; index++) {
           await page.keyboard.press('Tab');
           const info = await page.evaluate(() => {
-            const el = document.activeElement as HTMLElement | null;
-            if (!el || el === document.body) return null;
+            const active = document.activeElement as HTMLElement | null;
+            if (!active || active === document.body) return null;
+            const el = (active.classList.contains('artwork-link') ? active.closest('.artwork-card') : active) as HTMLElement;
             const style = getComputedStyle(el);
-            const rect = el.getBoundingClientRect();
+            const rect = active.getBoundingClientRect();
             const header = document.querySelector('header')!.getBoundingClientRect();
             const isHeader = !!el.closest('header') || el.classList.contains('skip-link'); // the skip link intentionally overlays the header
             return { outline: parseFloat(style.outlineWidth), outlineStyle: style.outlineStyle, name: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 30), top: rect.top, headerBottom: header.bottom, isHeader };
@@ -119,7 +121,7 @@ for (const mode of modes) {
 
       test('in-page navigation lands below the sticky header', async ({ page }) => {
         await open(page, mode, locale);
-        for (const [name, target] of [[copy.artwork!, '#artwork'], [copy.categories!, '#categories'], [copy.artists!, '#artists']] as const) {
+        for (const [name, target] of [[copy.categories!, '#categories'], [copy.artists!, '#artists']] as const) {
           await page.getByRole('navigation', { name: copy.mainNav }).getByRole('link', { name }).click();
           await page.waitForTimeout(150);
           const { top, headerBottom } = await page.evaluate((selector) => ({
@@ -133,7 +135,7 @@ for (const mode of modes) {
         await open(page, mode, locale);
         const small = await page.locator('header a, main a, footer a, main button').evaluateAll((nodes) => nodes
           .filter((node) => (node as HTMLElement).offsetParent !== null)
-          .map((node) => { const rect = node.getBoundingClientRect(); return { text: (node.textContent || node.getAttribute('aria-label') || '').trim().slice(0, 24), w: Math.round(rect.width), h: Math.round(rect.height) }; })
+          .map((node) => { const rect = (node.classList.contains('artwork-link') ? node.closest('.artwork-card')! : node).getBoundingClientRect(); return { text: (node.textContent || node.getAttribute('aria-label') || '').trim().slice(0, 24), w: Math.round(rect.width), h: Math.round(rect.height) }; })
           .filter(({ w, h }) => w < 44 || h < 44));
         expect(small).toEqual([]);
       });

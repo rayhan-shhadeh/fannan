@@ -4,7 +4,7 @@ import { BrandLogo } from './brand-logo';
 
 // Account and cart are intentionally absent until authentication (6.5) and cart (6.6) exist:
 // a control that does nothing makes users wonder what to click.
-export function SiteHeader({ locale, copy }: { locale: Locale; copy: Copy }) {
+export function SiteHeader({ locale, copy, switchHref, current }: { locale: Locale; copy: Copy; switchHref?: string; current?: 'artwork' }) {
   const other = locale === 'ar' ? 'en' : 'ar';
   return (
     <header className="site-header">
@@ -12,12 +12,12 @@ export function SiteHeader({ locale, copy }: { locale: Locale; copy: Copy }) {
         <BrandLogo locale={locale} label={copy.logoLabel ?? 'FANNAN'} />
         <nav className="site-nav" aria-label={copy.mainNav}>
           <Link href={`/${locale}`}>{copy.home}</Link>
-          <a href={`/${locale}#artwork`}>{copy.artwork}</a>
+          <Link href={`/${locale}/artworks`} aria-current={current === 'artwork' ? 'page' : undefined}>{copy.artwork}</Link>
           <a href={`/${locale}#categories`}>{copy.categories}</a>
           <a href={`/${locale}#artists`}>{copy.artists}</a>
         </nav>
         <div className="site-actions">
-          <Link href={`/${other}`} className="language-switch" lang={other} hrefLang={other}>{copy.language}</Link>
+          <Link href={switchHref ?? `/${other}`} className="language-switch" lang={other} hrefLang={other}>{copy.language}</Link>
         </div>
       </div>
     </header>

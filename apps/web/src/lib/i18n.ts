@@ -14,6 +14,13 @@ export const translations: Record<Locale, Copy> = {
     unavailable: 'We couldn’t load this right now. Please try again in a moment.',
     footerDescription: 'A Palestinian marketplace for contemporary art and craft.', footerExplore: 'Explore', copyright: '© {year} FANNAN. All rights reserved.', currencyNote: 'Prices are shown in ILS (₪)',
     errorTitle: 'Something went wrong on our side', errorBody: 'Please try again. If it keeps happening, come back in a little while.', errorRetry: 'Try again',
+    artworksTitle: 'Explore the artwork', artworksIntro: 'Original work from Palestinian artists. Search by title or maker, or begin with a collection.', artworksMeta: 'Artwork',
+    searchLabel: 'Search artwork', searchRegion: 'Search and filter artwork', searchPlaceholder: 'Title, artist, or material', searchButton: 'Search', searchTooShort: 'Please enter at least 2 characters to search.',
+    collectionsNav: 'Collections', allCollections: 'All artwork', filtersTitle: 'Refine', sortLabel: 'Sort by', sortNewest: 'Newest', sortPriceAsc: 'Price: low to high', sortPriceDesc: 'Price: high to low', sortRelevance: 'Best match',
+    availabilityLabel: 'Availability', anyAvailability: 'Any', inStock: 'Available now', outOfStock: 'Currently unavailable', mediumLabel: 'Medium', anyMedium: 'Any medium',
+    priceLabel: 'Price (₪)', minPrice: 'From', maxPrice: 'To', applyFilters: 'Apply', clearFilters: 'Clear all', resultsLabel: 'Artwork results',
+    nextPage: 'Show more artwork', firstPage: 'Back to the beginning', viewAll: 'View all artwork', availableBadge: 'Available', soldBadge: 'Currently unavailable', by: 'by',
+    noResults: 'We couldn’t find artwork that matches. Try fewer filters or a different search.', noResultsCleared: 'Clear all filters', loading: 'Loading artwork…', currentCollection: 'Current collection', artworkImageMissing: 'No image yet',
   },
   ar: {
     skipToContent: 'انتقل إلى المحتوى الرئيسي', home: 'الرئيسية', artwork: 'الأعمال الفنية', categories: 'المجموعات', artists: 'الفنانون', language: 'English',
@@ -25,6 +32,13 @@ export const translations: Record<Locale, Copy> = {
     unavailable: 'تعذّر تحميل هذا المحتوى الآن. يُرجى المحاولة بعد قليل.',
     footerDescription: 'سوق فلسطيني للفن والحرف المعاصرة.', footerExplore: 'اكتشف', copyright: '© {year} فنّان. جميع الحقوق محفوظة.', currencyNote: 'الأسعار معروضة بالشيكل (₪)',
     errorTitle: 'حدث خطأ من جانبنا', errorBody: 'يُرجى المحاولة مرة أخرى. وإن تكرر الأمر فعاود الزيارة بعد قليل.', errorRetry: 'حاول مرة أخرى',
+    artworksTitle: 'استكشف الأعمال الفنية', artworksIntro: 'أعمال أصلية من فنانين فلسطينيين. ابحث بعنوان العمل أو اسم الفنان، أو ابدأ من إحدى المجموعات.', artworksMeta: 'الأعمال الفنية',
+    searchLabel: 'ابحث في الأعمال', searchRegion: 'البحث وتصفية الأعمال', searchPlaceholder: 'العنوان أو الفنان أو الخامة', searchButton: 'بحث', searchTooShort: 'يُرجى إدخال حرفين على الأقل للبحث.',
+    collectionsNav: 'المجموعات', allCollections: 'كل الأعمال', filtersTitle: 'تخصيص النتائج', sortLabel: 'ترتيب حسب', sortNewest: 'الأحدث', sortPriceAsc: 'السعر: من الأقل إلى الأعلى', sortPriceDesc: 'السعر: من الأعلى إلى الأقل', sortRelevance: 'الأكثر ملاءمة',
+    availabilityLabel: 'التوفر', anyAvailability: 'الكل', inStock: 'متاح الآن', outOfStock: 'غير متاح حالياً', mediumLabel: 'الخامة', anyMedium: 'كل الخامات',
+    priceLabel: 'السعر (₪)', minPrice: 'من', maxPrice: 'إلى', applyFilters: 'تطبيق', clearFilters: 'مسح الكل', resultsLabel: 'نتائج الأعمال الفنية',
+    nextPage: 'عرض المزيد من الأعمال', firstPage: 'العودة إلى البداية', viewAll: 'عرض كل الأعمال', availableBadge: 'متاح', soldBadge: 'غير متاح حالياً', by: 'بواسطة',
+    noResults: 'لم نعثر على أعمال مطابقة. جرّب عدداً أقل من عوامل التصفية أو بحثاً مختلفاً.', noResultsCleared: 'مسح كل عوامل التصفية', loading: 'جارٍ تحميل الأعمال…', currentCollection: 'المجموعة الحالية', artworkImageMissing: 'لا توجد صورة بعد',
   },
 };
 export function localeDirection(locale: Locale): 'rtl' | 'ltr' { return locale === 'ar' ? 'rtl' : 'ltr'; }

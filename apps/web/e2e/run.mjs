@@ -8,12 +8,14 @@ import { startFixtureApi } from './fixture-api.mjs';
 const require = createRequire(import.meta.url);
 const next = require.resolve('next/dist/bin/next');
 const playwright = require.resolve('@playwright/test/cli');
-const API_PORT = 4310;
+// E2E_PORT_BASE moves the whole port block (default 4310..4314) when another run still holds it.
+const PORT_BASE = Number(process.env.E2E_PORT_BASE ?? 4310);
+const API_PORT = PORT_BASE;
 const states = [
-  { mode: 'populated', port: 4311, api: `http://127.0.0.1:${API_PORT}/populated/api/v1` },
-  { mode: 'empty', port: 4312, api: `http://127.0.0.1:${API_PORT}/empty/api/v1` },
-  { mode: 'error', port: 4313, api: `http://127.0.0.1:${API_PORT}/error/api/v1` },
-  { mode: 'unreachable', port: 4314, api: 'http://127.0.0.1:1/api/v1' }, // connection refused
+  { mode: 'populated', port: PORT_BASE + 1, api: `http://127.0.0.1:${API_PORT}/populated/api/v1` },
+  { mode: 'empty', port: PORT_BASE + 2, api: `http://127.0.0.1:${API_PORT}/empty/api/v1` },
+  { mode: 'error', port: PORT_BASE + 3, api: `http://127.0.0.1:${API_PORT}/error/api/v1` },
+  { mode: 'unreachable', port: PORT_BASE + 4, api: 'http://127.0.0.1:1/api/v1' }, // connection refused
 ];
 // Next rewrites tsconfig.json "include" for a custom distDir; restore it afterwards so the repo stays clean.
 const tsconfig = new URL('../tsconfig.json', import.meta.url);
