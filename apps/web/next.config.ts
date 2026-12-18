@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@fannan/design-tokens'],
   outputFileTracingRoot: workspaceRoot,
+  async redirects() {
+    return [{ source: '/', destination: '/en', permanent: false }];
+  },
 };
 
 export default nextConfig;

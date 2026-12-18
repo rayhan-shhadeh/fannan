@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fannan/api-contracts": "workspace:*",
     "@fannan/design-tokens": "workspace:*",
     "next": "^15.5.0",
     "react": "^19.1.0",

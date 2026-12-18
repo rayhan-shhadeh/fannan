@@ -4,12 +4,13 @@
 type AppRoutes = "/[locale]"
 type PageRoutes = never
 type LayoutRoutes = "/[locale]"
-type RedirectRoutes = never
+type RedirectRoutes = "/"
 type RewriteRoutes = never
 type Routes = AppRoutes | PageRoutes | LayoutRoutes | RedirectRoutes | RewriteRoutes
 
 
 interface ParamMap {
+  "/": {}
   "/[locale]": { "locale": string; }
 }
 

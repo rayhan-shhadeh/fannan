@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import { locales, localeDirection, localeLanguage, translations, type Locale } from '../../src/lib/i18n';
 import '../../src/styles/globals.css';
 
-export const metadata: Metadata = {
-  title: { default: 'FANNAN', template: '%s | FANNAN' },
-  description: 'FANNAN web foundation',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale = locales.includes(rawLocale as Locale) ? rawLocale as Locale : 'en';
+  return { title: { default: locale === 'ar' ? 'فنّان — سوق الفن الفلسطيني' : 'FANNAN — Palestinian art marketplace', template: '%s | FANNAN' }, description: translations[locale].heroDescription as string };
+}
 
 export function generateStaticParams() { return locales.map((locale) => ({ locale })); }
 

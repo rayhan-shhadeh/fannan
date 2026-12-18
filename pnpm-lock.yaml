@@ -92,6 +92,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fannan/api-contracts':
+        specifier: workspace:*
+        version: link:../../packages/api-contracts
       '@fannan/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
