@@ -147,6 +147,16 @@ export class ArtistProfileDto {
   @ApiProperty({ type: [String] }) links!: string[];
 }
 
+export class PublicArtistPaginationDto {
+  @ApiProperty({ type: Boolean }) hasMore!: boolean;
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+
+export class PublicArtistPageDto {
+  @ApiProperty({ type: [ArtistProfileDto] }) data!: ArtistProfileDto[];
+  @ApiProperty({ type: PublicArtistPaginationDto }) pagination!: PublicArtistPaginationDto;
+}
+
 export class OwnArtistProfileDto extends ArtistProfileDto {
   @ApiProperty({ enum: ['private', 'public'] }) visibility!: 'private' | 'public';
   @ApiProperty({ type: Number }) version!: number;

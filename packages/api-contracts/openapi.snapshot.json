@@ -864,6 +864,45 @@
         ]
       }
     },
+    "/api/v1/artists": {
+      "get": {
+        "operationId": "ArtistController_publicDirectory",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicArtistPageDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Artists"
+        ]
+      }
+    },
     "/api/v1/artists/{id}": {
       "get": {
         "operationId": "ArtistController_publicProfile",
@@ -3354,6 +3393,40 @@
           "avatarMediaId",
           "status",
           "links"
+        ]
+      },
+      "PublicArtistPaginationDto": {
+        "type": "object",
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "hasMore",
+          "nextCursor"
+        ]
+      },
+      "PublicArtistPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistProfileDto"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PublicArtistPaginationDto"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
         ]
       },
       "ReviewDecisionDto": {

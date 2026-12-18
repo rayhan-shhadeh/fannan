@@ -24,10 +24,13 @@
     "esModuleInterop": true
   },
   "include": [
-    "next-env.d.ts",
-    ".next/types/**/*.ts",
     "**/*.ts",
-    "**/*.tsx"
+    "**/*.tsx",
+    ".next-e2e-empty/types/**/*.ts",
+    ".next-e2e-populated/types/**/*.ts",
+    ".next/types/**/*.ts",
+    "next-env.d.ts",
+    ".next-e2e-error/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

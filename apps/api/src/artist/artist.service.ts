@@ -3,11 +3,13 @@ import { PrismaService } from '../database/prisma.service.js';
 import type {
   ArtistApplication, ArtistApplicationStatus, ArtistProfile, ArtistReviewAction, Prisma,
 } from '../generated/prisma/client.js';
+import type { PageDto } from '../catalog/catalog.dto.js';
+import { cursorDate, decodeCursor, eligibleArtist, encodeCursor, fingerprint } from '../catalog/catalog.shared.js';
 import { ApiProblem } from '../http/api-error.js';
 import type { ArtistApplicationDto, ProfileUpdateDto, QueueQueryDto, ReviewDecisionDto } from './dto.js';
 import { EvidenceObjectStore } from './evidence-infrastructure.js';
 import {
-  artistCommand, COOLDOWN_MS, cursorDecode, cursorEncode, lock, publicId, STAFF_DECIDE, STAFF_READ,
+  artistCommand, COOLDOWN_MS, cursorDecode, cursorEncode, lock, PROFILE_ID, publicId, STAFF_DECIDE, STAFF_READ,
   transitionConflict, versionConflict, type Actor,
 } from './onboarding.js';
 
@@ -236,6 +238,34 @@ export class ArtistService {
     });
     if (!profile) throw new NotFoundException();
     return profileView(profile);
+  }
+
+  /**
+   * Public artist directory. Visibility is the same rule as `publicProfile` (`eligibleArtist`), and each item is
+   * mapped through the `profileView` allow-list, so nothing beyond `GET /artists/:id` is exposed.
+   * Fixed order: newest published first, keyset-paginated with an opaque cursor.
+   */
+  async publicDirectory(query: PageDto) {
+    const binding = fingerprint({ scope: 'artist-directory' });
+    const cursor = query.cursor ? decodeCursor(query.cursor, binding, PROFILE_ID) : undefined;
+    const after = cursor ? cursorDate(cursor.key) : undefined;
+    const rows = await this.db.artistProfile.findMany({
+      where: {
+        ...eligibleArtist,
+        OR: cursor && after ? [{ publishedAt: { lt: after } }, { publishedAt: after, publicId: { lt: cursor.id } }] : undefined,
+      },
+      orderBy: [{ publishedAt: 'desc' }, { publicId: 'desc' }],
+      take: query.limit + 1,
+    });
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    const hasMore = rows.length > query.limit;
+    return {
+      data: page.map(profileView),
+      pagination: {
+        hasMore, nextCursor: hasMore && last?.publishedAt ? encodeCursor(binding, last.publishedAt.toISOString(), last.publicId) : null,
+      },
+    };
   }
 
   async queue(query: QueueQueryDto) {

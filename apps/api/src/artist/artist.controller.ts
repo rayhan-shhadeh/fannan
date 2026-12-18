@@ -4,6 +4,7 @@ import {
 import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { ArtistReviewAction } from '../generated/prisma/client.js';
+import { PageDto } from '../catalog/catalog.dto.js';
 import { IdentityAccessGuard, IdentityRate, RequirePermissions, type IdentityRequest } from '../identity/access.guard.js';
 import type { RateOperation } from '../identity/policy.js';
 import { IdentityRateLimiter } from '../identity/rate-limiter.js';
@@ -11,7 +12,7 @@ import { sourceIp } from '../identity/transport.js';
 import { ArtistService } from './artist.service.js';
 import {
   ApplicationSummaryDto, ArtistApplicationDto, ArtistProfileDto, OwnArtistProfileDto, ProfileUpdateDto, QueueQueryDto,
-  ReviewDecisionDto, ReviewResultDto, UploadEvidenceDto,
+  PublicArtistPageDto, ReviewDecisionDto, ReviewResultDto, UploadEvidenceDto,
 } from './dto.js';
 import { ArtistEvidenceService } from './evidence.service.js';
 import { actor, APPLICATION_ID, commandKey, etag, EVIDENCE_ID, expectedVersion, PROFILE_ID, STAFF_DECIDE, STAFF_READ } from './onboarding.js';
@@ -114,6 +115,14 @@ export class ArtistController {
     const result = await this.artists.publishProfile(actor(req, res, true), expectedVersion(req), commandKey(req));
     etag(res, result);
     return result;
+  }
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: PublicArtistPageDto })
+  async publicDirectory(@Query() query: PageDto, @Req() req: IdentityRequest) {
+    await this.limiter.limit('artist_public', { ip: sourceIp(req) });
+    return this.artists.publicDirectory(query);
   }
 
   @Get(':id')

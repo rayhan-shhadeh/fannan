@@ -36,6 +36,7 @@ before(async () => {
     AUTH_TOKEN_KEY: randomBytes(32).toString('base64url'),
     AUTH_WEB_BFF_KEY: randomBytes(32).toString('base64url'),
     AUTH_RATE_REGISTER_IP: '500', AUTH_RATE_REGISTER_DEVICE: '500',
+    AUTH_RATE_ARTIST_PUBLIC_IP: '2000',
   }, []);
   const testing = await Test.createTestingModule({ imports: [AppModule.register(config, identity)] })
     .overrideProvider(EvidenceObjectStore).useValue({
@@ -553,4 +554,88 @@ test('checkout cancellation releases inventory exactly once before shipment crea
   assert.equal((await post('/orders/' + order.id + '/cancel', buyer, {}, cancelled.version)).status, 409);
   const after = await db.artwork.findUniqueOrThrow({ where: { publicId: draft.id }, include: { inventory: true } });
   assert.equal(after.inventory?.quantityAvailable, 1);
+});
+
+type DirectoryPage = { data: Array<Record<string, unknown> & { id: string }>; pagination: { hasMore: boolean; nextCursor: string | null } };
+
+async function directoryIds(limit = 100) {
+  const ids: string[] = [];
+  const items: DirectoryPage['data'] = [];
+  let cursor: string | null = null;
+  do {
+    const page: DirectoryPage = await payload<DirectoryPage>(
+      await request('/artists?limit=' + limit + (cursor ? '&cursor=' + cursor : '')), 200);
+    for (const item of page.data) { ids.push(item.id); items.push(item); }
+    cursor = page.pagination.nextCursor;
+  } while (cursor);
+  return { ids, items };
+}
+
+test('catalog public artist directory lists only approved, published, active artists and no private data', async () => {
+  const staff = await account([STAFF_DECIDE, catalogModerate]);
+  const profileOf = async (who: Account) => (await payload<{ id: string }>(await request('/artists/me', who), 200)).id;
+  const userRow = (who: Account) => db.user.findUniqueOrThrow({ where: { publicId: who.user.id } });
+
+  const listed = await approvedSeller(staff);
+  const listedId = await profileOf(listed);
+  const customer = await account();
+  const pending = await account();
+  await submit(pending);
+  const rejected = await account();
+  const rejection = await submit(rejected);
+  await payload(await post(reviews + '/' + rejection.id + '/reject', staff, { reason: 'Incomplete', applicantMessage: 'Please reapply' }, 1), 200);
+  const unpublished = await account();
+  await payload(await post(reviews + '/' + (await submit(unpublished)).id + '/approve', staff, { reason: 'Eligible' }, 1), 200);
+  const unpublishedId = await profileOf(unpublished);
+  const suspendedUser = await approvedSeller(staff);
+  const suspendedUserId = await profileOf(suspendedUser);
+  const deletedUser = await approvedSeller(staff);
+  const deletedUserId = await profileOf(deletedUser);
+  const noCapability = await approvedSeller(staff);
+  const noCapabilityId = await profileOf(noCapability);
+  const suspendedProfile = await approvedSeller(staff);
+  const suspendedProfileId = await profileOf(suspendedProfile);
+
+  const before = await directoryIds();
+  for (const id of [listedId, suspendedUserId, deletedUserId, noCapabilityId, suspendedProfileId]) assert.ok(before.ids.includes(id), id);
+
+  await db.user.update({ where: { id: (await userRow(suspendedUser)).id }, data: { status: 'suspended' } });
+  await db.user.update({ where: { id: (await userRow(deletedUser)).id }, data: { status: 'deleted', deletedAt: new Date() } });
+  await db.userCapability.deleteMany({ where: { userId: (await userRow(noCapability)).id, capability: 'artist' } });
+  await db.artistProfile.update({ where: { publicId: suspendedProfileId }, data: { verificationStatus: 'suspended' } });
+
+  const { ids, items } = await directoryIds();
+  assert.ok(ids.includes(listedId));
+  assert.equal(new Set(ids).size, ids.length, 'no duplicates across pages');
+  for (const id of [unpublishedId, suspendedUserId, deletedUserId, noCapabilityId, suspendedProfileId]) {
+    assert.ok(!ids.includes(id), id + ' must be excluded');
+    assert.equal((await request('/artists/' + id)).status, 404, 'detail agrees with the directory for ' + id);
+  }
+  for (const who of [customer, pending, rejected]) assert.ok(!ids.includes((await userRow(who)).publicId));
+
+  const item = items.find(({ id }) => id === listedId);
+  assert.ok(item);
+  assert.deepEqual(Object.keys(item).sort(), ['avatarMediaId', 'displayName', 'id', 'links', 'location', 'slug', 'statement', 'status']);
+  assert.equal(item.status, 'approved');
+  const body = JSON.stringify(items);
+  assert.doesNotMatch(body, /@example\.test|Private statement|portfolioMediaIds|readyKey|applicantMessage|Incomplete|"version"|"visibility"|"publishedAt"|"userId"/);
+
+  const response = await request('/artists?limit=1');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const first = await payload<DirectoryPage>(response, 200);
+  assert.equal(first.data.length, 1);
+  assert.ok(first.pagination.hasMore && first.pagination.nextCursor);
+  const second = await payload<DirectoryPage>(await request('/artists?limit=1&cursor=' + first.pagination.nextCursor), 200);
+  assert.equal(second.data.length, 1);
+  assert.notEqual(second.data[0]?.id, first.data[0]?.id);
+
+  for (const bad of ['limit=0', 'limit=101', 'limit=abc', 'locale=ar']) {
+    assert.equal((await request('/artists?' + bad)).status, 422, bad);
+  }
+  for (const cursor of ['garbage', Buffer.from(JSON.stringify(['other', 'x', 'art_' + 'a'.repeat(22)])).toString('base64url')]) {
+    const invalid = await payload<{ error: { code: string } }>(await request('/artists?cursor=' + cursor), 400);
+    assert.equal(invalid.error.code, 'INVALID_CURSOR');
+  }
+  const docs = await payload<{ paths: Record<string, { get?: { responses: Record<string, unknown> } }> }>(await request('/docs-json', undefined), 200).catch(() => null);
+  if (docs) assert.ok(docs.paths['/api/v1/artists']?.get?.responses['200']);
 });

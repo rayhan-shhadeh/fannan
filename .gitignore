@@ -9,3 +9,9 @@ coverage/
 .env.*
 !.env.example
 apps/api/src/generated/
+
+# Build and tool artifacts
+*.tsbuildinfo
+debug.log
+.next-e2e-*/
+apps/web/e2e/results/

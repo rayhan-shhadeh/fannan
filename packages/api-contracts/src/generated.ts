@@ -128,6 +128,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ArtistController_publicDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artists/{id}": {
         parameters: {
             query?: never;
@@ -1043,6 +1059,14 @@ export interface components {
             location?: string | null;
             statement?: string | null;
         };
+        PublicArtistPageDto: {
+            data: components["schemas"]["ArtistProfileDto"][];
+            pagination: components["schemas"]["PublicArtistPaginationDto"];
+        };
+        PublicArtistPaginationDto: {
+            hasMore: boolean;
+            nextCursor: string | null;
+        };
         QuantityInput: {
             quantity: number;
         };
@@ -1322,6 +1346,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ArtistController_publicDirectory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicArtistPageDto"];
+                };
             };
         };
     };
